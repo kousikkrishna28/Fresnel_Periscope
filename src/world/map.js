@@ -176,6 +176,13 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
       label: 'Entrance Auxiliary Latch',
     },
   ],
+  // Shadow replay configuration (future levels can customize delay or toggle enabled)
+  shadow: {
+    enabled: true,
+    delaySeconds: 3.0,
+    proximityWarningRange: 120,
+    hazardRadius: 24,
+  },
   // Patrolling lighthouse sentries (tile coordinates)
   sentries: [
     {
@@ -352,6 +359,7 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     prisms,
     receivers,
     sentries,
+    shadowConfig: mapData.shadow ?? { enabled: true, delaySeconds: 3.0 },
     puzzleGroups: mapData.puzzleGroups ?? [],
     lightSources,
     decorations: mapData.decorations ?? [],

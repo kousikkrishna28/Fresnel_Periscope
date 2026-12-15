@@ -52,6 +52,7 @@ export class UIManager {
 
     this.hudTimer = document.getElementById('hud-timer');
     this.hudPuzzleStatus = document.getElementById('hud-puzzle-status');
+    this.hudShadowWarning = document.getElementById('hud-shadow-warning');
     this.pausedTimer = document.getElementById('paused-timer');
     this.victoryTimer = document.getElementById('victory-timer');
     this.victoryLevelName = document.getElementById('victory-level-name');
@@ -182,6 +183,21 @@ export class UIManager {
       : `BEACONS: ${groupSummary.activeCount}/${groupSummary.totalCount}`;
     this.hudPuzzleStatus.textContent = label;
     this.hudPuzzleStatus.classList.toggle('is-solved', Boolean(groupSummary.isSolved));
+  }
+
+  /**
+   * Show or hide the shadow proximity warning pill on the HUD.
+   * @param {number} warningLevel - Normalized 0..1 proximity warning intensity.
+   */
+  updateShadowWarning(warningLevel) {
+    if (!this.hudShadowWarning) {
+      return;
+    }
+    const show = warningLevel > 0;
+    this.hudShadowWarning.hidden = !show;
+    if (show) {
+      this.hudShadowWarning.textContent = warningLevel > 0.55 ? 'ECHO DANGER' : 'ECHO NEAR';
+    }
   }
 
   /**

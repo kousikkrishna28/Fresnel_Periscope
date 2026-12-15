@@ -12,9 +12,11 @@ import { InputManager } from './core/inputManager.js';
 import { CollisionSystem } from './systems/collisionSystem.js';
 import { LightBeamSystem } from './systems/lightBeamSystem.js';
 import { PuzzleSystem } from './systems/puzzleSystem.js';
+import { PathRecorder } from './systems/pathRecorder.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
+import { Shadow } from './entities/shadow.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
 import {
@@ -23,6 +25,7 @@ import {
   renderPrisms,
   renderReceivers,
   renderSentries,
+  renderShadow,
 } from './render/entityRenderer.js';
 import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
 import { UIManager } from './ui/uiManager.js';
@@ -67,6 +70,15 @@ class FresnelPeriscopeGame {
     this.player = new Player({
       spawnX: this.gameMap.spawn.x,
       spawnY: this.gameMap.spawn.y,
+    });
+    const shadowCfg = this.gameMap.shadowConfig ?? {};
+    this.pathRecorder = new PathRecorder({
+      historyDuration: Math.max(4.5, (shadowCfg.delaySeconds ?? 3.0) + 1.5),
+    });
+    this.shadow = new Shadow({
+      x: this.gameMap.spawn.x,
+      y: this.gameMap.spawn.y,
+      ...shadowCfg,
     });
 
     this.levelCompletion = new LevelCompletionManager({
@@ -207,6 +219,11 @@ class FresnelPeriscopeGame {
       sentry.reset();
     }
 
+    this.pathRecorder.reset();
+    this.pathRecorder.record(0, this.player);
+    this.shadow.reset({ x: this.player.x, y: this.player.y });
+    this.ui.updateShadowWarning(0);
+
     this.nearbyDoor = null;
     this.nearbyPrism = null;
     this.selectedPrism = null;
@@ -341,6 +358,7 @@ class FresnelPeriscopeGame {
       stateName === GAME_STATES.PLAYING
     );
     renderSentries(ctx, this.sentries);
+    renderShadow(ctx, this.shadow);
     renderPlayer(ctx, this.player);
     this.scene.renderForeground(ctx);
   }
@@ -413,21 +431,31 @@ class FresnelPeriscopeGame {
         }
 
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
+        this.pathRecorder.record(dt, this.player);
 
         const postBounds = this.player.getBounds();
         this.#updateNearbyInteractables(postBounds);
 
-        for (const sentry of this.sentries) {
-          sentry.update(dt, {
-            playerBounds: postBounds,
-            collisionSystem: this.collisionSystem,
-            obstacles: this.activeObstacles,
-            onCapture: () => {
-              this.stateManager.transition(GAME_STATES.GAME_OVER);
-            },
-          });
-          if (this.stateManager.getState() !== GAME_STATES.PLAYING) {
-            break;
+        this.shadow.update(dt, this.pathRecorder, postBounds, {
+          onHazardTrigger: () => {
+            this.stateManager.transition(GAME_STATES.GAME_OVER);
+          },
+        });
+        this.ui.updateShadowWarning(this.shadow.warningLevel);
+
+        if (this.stateManager.getState() === GAME_STATES.PLAYING) {
+          for (const sentry of this.sentries) {
+            sentry.update(dt, {
+              playerBounds: postBounds,
+              collisionSystem: this.collisionSystem,
+              obstacles: this.activeObstacles,
+              onCapture: () => {
+                this.stateManager.transition(GAME_STATES.GAME_OVER);
+              },
+            });
+            if (this.stateManager.getState() !== GAME_STATES.PLAYING) {
+              break;
+            }
           }
         }
 

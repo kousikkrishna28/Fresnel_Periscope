@@ -438,6 +438,138 @@ export function renderSentries(ctx, sentries) {
   }
 }
 
+/**
+ * Render the 3-second delayed Shadow entity with a distinct spectral cloak
+ * silhouette (navy, shadow, cyan palette), trail echoes, and proximity warning.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('../entities/shadow.js').Shadow} shadow
+ */
+export function renderShadow(ctx, shadow) {
+  if (!shadow || !shadow.enabled) {
+    return;
+  }
+
+  const {
+    x,
+    y,
+    facing,
+    animState,
+    isActive,
+    warmupProgress,
+    warningLevel,
+    animTime,
+    trailPoints,
+  } = shadow;
+
+  const pulse = 0.65 + 0.35 * Math.sin(animTime * 5.2);
+  const bob = Math.sin(animTime * (animState === 'walk' ? 9 : 3.2)) * 1.8;
+
+  ctx.save();
+
+  // 1. Trailing path echo breadcrumbs (when active)
+  if (isActive && Array.isArray(trailPoints)) {
+    for (let i = trailPoints.length - 1; i >= 0; i -= 1) {
+      const pt = trailPoints[i];
+      const fade = (trailPoints.length - i) / (trailPoints.length + 1);
+      ctx.fillStyle = `rgba(21, 19, 29, ${(fade * 0.42).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(54, 214, 231, ${(fade * 0.3).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 18, 7 * fade + 3, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 2. Warmup materialization ring (0 -> 3.0s) or active proximity warning ring
+  if (!isActive) {
+    const startAngle = -Math.PI / 2;
+    const endAngle = startAngle + Math.PI * 2 * warmupProgress;
+    ctx.strokeStyle = 'rgba(54, 214, 231, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y + 18, 16, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = PALETTE.cyan;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(x, y + 18, 16, startAngle, endAngle);
+    ctx.stroke();
+  } else if (warningLevel > 0) {
+    const ringRgb = warningLevel > 0.45 ? '224, 82, 82' : '54, 214, 231';
+    ctx.strokeStyle = `rgba(${ringRgb}, ${(0.35 + warningLevel * 0.55 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 20, 18 + warningLevel * 6, 6.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 3. Distinct Spectral Cloak Silhouette (navy/shadow/cyan, no hat or coat lapels)
+  const opacity = isActive ? 0.92 : 0.2 + warmupProgress * 0.45;
+  ctx.globalAlpha = opacity;
+  ctx.translate(Math.round(x), Math.round(y + bob));
+
+  // Subtle navy spectral aura behind shadow
+  const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+  aura.addColorStop(0, 'rgba(16, 42, 67, 0.55)');
+  aura.addColorStop(0.6, 'rgba(54, 214, 231, 0.14)');
+  aura.addColorStop(1, 'rgba(7, 17, 31, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.scale(facing, 1);
+
+  // Tapered spectral shroud with jagged hem (visually distinct from player)
+  const sway = animState === 'walk' ? Math.sin(animTime * 10) * 2.2 : Math.sin(animTime * 2.5) * 1;
+  ctx.fillStyle = PALETTE.shadow;
+  ctx.beginPath();
+  ctx.moveTo(0, -23);
+  ctx.lineTo(9, -14);
+  ctx.lineTo(12, 14);
+  ctx.lineTo(6 + sway, 22);
+  ctx.lineTo(0, 17);
+  ctx.lineTo(-6 + sway, 22);
+  ctx.lineTo(-11, 14);
+  ctx.lineTo(-9, -14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner deep-navy core layer
+  ctx.fillStyle = PALETTE.deepBlue;
+  ctx.beginPath();
+  ctx.moveTo(0, -19);
+  ctx.lineTo(6, -11);
+  ctx.lineTo(8, 11);
+  ctx.lineTo(-7, 11);
+  ctx.lineTo(-6, -11);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp cyan rim outline
+  ctx.strokeStyle = warningLevel > 0.55 ? PALETTE.red : PALETTE.cyan;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -23);
+  ctx.lineTo(9, -14);
+  ctx.lineTo(12, 14);
+  ctx.moveTo(-11, 14);
+  ctx.lineTo(-9, -14);
+  ctx.lineTo(0, -23);
+  ctx.stroke();
+
+  // Twin pinpoint cyan eyes (non-graphic)
+  ctx.fillStyle = warningLevel > 0.55 ? PALETTE.red : PALETTE.cyan;
+  ctx.fillRect(1, -15, 2.5, 2.5);
+  ctx.fillRect(5, -15, 2.5, 2.5);
+
+  ctx.restore();
+  ctx.restore();
+}
+
 export function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
   if (w <= 1 || h <= 1) {
     return;
