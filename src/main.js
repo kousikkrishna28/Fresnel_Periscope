@@ -10,6 +10,7 @@ import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
 import { CollisionSystem } from './systems/collisionSystem.js';
+import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
@@ -24,11 +25,17 @@ class FresnelPeriscopeGame {
     this.viewport = null;
     this.input = null;
     this.loop = null;
+    this.gameMap = createGameMap(LIGHTHOUSE_INTERIOR_MAP);
     this.scene = new LighthouseScene();
+    this.scene.setMap(this.gameMap);
+
     this.collisionSystem = new CollisionSystem({
       worldBounds: { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
     });
-    this.player = new Player();
+    this.player = new Player({
+      spawnX: this.gameMap.spawn.x,
+      spawnY: this.gameMap.spawn.y,
+    });
 
     this.watchSeconds = 0;
     this.isInitialized = false;
@@ -178,8 +185,9 @@ class FresnelPeriscopeGame {
         this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },
       render: (ctx) => {
-        this.scene.render(ctx, GAME_STATES.PLAYING);
+        this.scene.renderBackground(ctx, GAME_STATES.PLAYING);
         renderPlayer(ctx, this.player);
+        this.scene.renderForeground(ctx);
       },
     });
 
@@ -187,8 +195,9 @@ class FresnelPeriscopeGame {
     this.stateManager.register(GAME_STATES.PAUSED, {
       update: () => {},
       render: (ctx) => {
-        this.scene.render(ctx, GAME_STATES.PAUSED);
+        this.scene.renderBackground(ctx, GAME_STATES.PAUSED);
         renderPlayer(ctx, this.player);
+        this.scene.renderForeground(ctx);
       },
     });
 
@@ -196,8 +205,9 @@ class FresnelPeriscopeGame {
     this.stateManager.register(GAME_STATES.GAME_OVER, {
       update: () => {},
       render: (ctx) => {
-        this.scene.render(ctx, GAME_STATES.GAME_OVER);
+        this.scene.renderBackground(ctx, GAME_STATES.GAME_OVER);
         renderPlayer(ctx, this.player);
+        this.scene.renderForeground(ctx);
       },
     });
 
@@ -205,8 +215,9 @@ class FresnelPeriscopeGame {
     this.stateManager.register(GAME_STATES.VICTORY, {
       update: () => {},
       render: (ctx) => {
-        this.scene.render(ctx, GAME_STATES.VICTORY);
+        this.scene.renderBackground(ctx, GAME_STATES.VICTORY);
         renderPlayer(ctx, this.player);
+        this.scene.renderForeground(ctx);
       },
     });
 

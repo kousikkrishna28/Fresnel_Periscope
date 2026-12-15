@@ -1,0 +1,108 @@
+/**
+ * Lighthouse Map Definitions & Factory
+ *
+ * Stores structured map layouts, player spawn points, environmental
+ * decorations, lighting points, and foreground overlays separately from rendering.
+ */
+
+import { TileMap } from './tileMap.js';
+
+/**
+ * Primary Lighthouse Interior Map (32 x 18 tiles at 40px = 1280 x 720)
+ *
+ * Regions:
+ * - Entrance Vestibule (bottom-left, cols 1..7, rows 6..16)
+ * - NW Keeper's Storage (top-left side room, cols 1..7, rows 1..4)
+ * - West Connecting Corridor (cols 8..10, rows 10..11)
+ * - Central Optical Hall (cols 11..20, rows 5..13)
+ * - N Watchman's Study (top-center side room, cols 11..20, rows 1..3)
+ * - S Blocked Maintenance Vault (unreachable sealed room, cols 11..20, rows 15..16)
+ * - East Connecting Corridor (cols 21..23, rows 7..8)
+ * - NE Upper Lighthouse Staircase Access (cols 24..30, rows 1..10)
+ * - SE Pump & Pipe Room (bottom-right side room, cols 24..30, rows 12..16)
+ */
+export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
+  id: 'lighthouse-ground-deck',
+  name: 'DECK 01 // LIGHTHOUSE INTERIOR',
+  tileSize: 40,
+  spawn: {
+    col: 4.0,
+    row: 11.0,
+  },
+  // 32 columns x 18 rows (exact 1 + 7 + 3 + 10 + 3 + 7 + 1 per row)
+  layout: [
+    '################################',
+    '#O....O.###O..,...,O.###..SSSS.#',
+    '#..,,,..###...,,,....###..SSSS.#',
+    '#.......###..........###..,,,,.#',
+    '#.......#######DD#######.......#',
+    '###DD######..........###.O....O#',
+    '#.......###...,,,,...###.......#',
+    '#..,,,..###..O,,,,O..D,D,......#',
+    '#.......###...,,,,...D,D,......#',
+    '#.......###...,,,,...###.......#',
+    '#..,,,..D,D..O,,,,O..###.......#',
+    '#.......D,D...,,,,...#######DD##',
+    '#.......###..........###.......#',
+    '#..,,,..###..........###.O...O.#',
+    '#.......#######OO#######..,,,..#',
+    '#.O.....###.O..##..O.###.......#',
+    '#.O..,,,###..,,##,,..###.OO..O.#',
+    '################################',
+  ],
+  // Non-blocking architectural props & furniture details (tile coordinates)
+  decorations: [
+    { kind: 'sea_lock_door', col: 0.15, row: 9.8, widthTiles: 0.75, heightTiles: 2.4 },
+    { kind: 'storm_window', col: 12.2, row: 4.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 17.8, row: 4.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 25.0, row: 0.12, widthTiles: 1.6, heightTiles: 0.78 },
+    { kind: 'study_desk', col: 14.0, row: 1.15, widthTiles: 2.2, heightTiles: 0.7 },
+    { kind: 'pipe_run', col: 24.4, row: 12.1, widthTiles: 5.2, heightTiles: 0.3 },
+    { kind: 'gauge_panel', col: 29.75, row: 6.2, widthTiles: 0.4, heightTiles: 0.9 },
+    { kind: 'blocked_grate', col: 15.0, row: 14.1, widthTiles: 2.0, heightTiles: 0.8 },
+    { kind: 'stair_sign', col: 26.8, row: 3.35, widthTiles: 2.4, heightTiles: 0.55 },
+  ],
+  // Ambient wall sconces & indicator lights
+  lights: [
+    { col: 1.25, row: 8.5, color: 'gold', radius: 165 },
+    { col: 15.5, row: 6.0, color: 'gold', radius: 220 },
+    { col: 27.5, row: 2.5, color: 'gold', radius: 195 },
+    { col: 29.5, row: 6.6, color: 'cyan', radius: 85 },
+    { col: 15.5, row: 15.3, color: 'red', radius: 90 },
+  ],
+  // Foreground arch headers drawn above the player when passing underneath
+  foregroundLintels: [
+    { col: 3, row: 5, widthTiles: 2, heightPx: 10 },
+    { col: 15, row: 4, widthTiles: 2, heightPx: 10 },
+    { col: 28, row: 11, widthTiles: 2, heightPx: 10 },
+    { col: 8, row: 10, widthTiles: 3, heightPx: 9 },
+    { col: 21, row: 7, widthTiles: 3, heightPx: 9 },
+  ],
+});
+
+/**
+ * Instantiate a playable map object from a structured map definition.
+ * @param {typeof LIGHTHOUSE_INTERIOR_MAP} [mapData]
+ */
+export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
+  const tileMap = new TileMap({
+    layout: mapData.layout,
+    tileSize: mapData.tileSize,
+  });
+
+  const spawn = {
+    x: tileMap.originX + mapData.spawn.col * tileMap.tileSize,
+    y: tileMap.originY + mapData.spawn.row * tileMap.tileSize,
+  };
+
+  return {
+    id: mapData.id,
+    name: mapData.name,
+    tileMap,
+    spawn,
+    colliders: tileMap.extractColliders(),
+    decorations: mapData.decorations ?? [],
+    lights: mapData.lights ?? [],
+    foregroundLintels: mapData.foregroundLintels ?? [],
+  };
+}
