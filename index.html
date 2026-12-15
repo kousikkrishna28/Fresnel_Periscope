@@ -33,6 +33,14 @@
         aria-labelledby="game-title"
       >
         <div class="panel-card title-card">
+          <div class="menu-crest" aria-hidden="true">
+            <svg viewBox="0 0 64 64" class="menu-crest-svg">
+              <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(54,214,231,0.35)" stroke-width="1.5" />
+              <polygon points="32,8 50,32 32,56 14,32" fill="rgba(16,42,67,0.85)" stroke="#F5C76A" stroke-width="2" />
+              <polygon points="32,16 42,32 32,48 22,32" fill="rgba(54,214,231,0.22)" stroke="#36D6E7" stroke-width="1.5" />
+              <circle cx="32" cy="32" r="4.5" fill="#F5C76A" />
+            </svg>
+          </div>
           <p class="station-tag">STATION G0727 // OUTER REEF LIGHT</p>
           <h1 id="game-title" class="game-title">FRESNEL PERISCOPE</h1>
           <p class="game-subtitle">
@@ -40,8 +48,22 @@
           </p>
 
           <nav class="menu-actions" aria-label="Main Menu">
+            <button
+              id="btn-continue-campaign"
+              class="menu-btn menu-btn--cyan"
+              type="button"
+              hidden
+            >
+              CONTINUE
+            </button>
             <button id="btn-start-game" class="menu-btn menu-btn--primary" type="button">
-              START GAME
+              NEW GAME
+            </button>
+            <button id="btn-level-select" class="menu-btn" type="button">
+              LEVEL SELECT
+            </button>
+            <button id="btn-instructions" class="menu-btn" type="button">
+              INSTRUCTIONS
             </button>
             <button id="btn-settings" class="menu-btn" type="button">
               SETTINGS
@@ -49,9 +71,13 @@
             <button id="btn-credits" class="menu-btn" type="button">
               CREDITS
             </button>
+            <button id="btn-exit-game" class="menu-btn menu-btn--subtle" type="button">
+              EXIT TO DESKTOP
+            </button>
           </nav>
 
-          <p class="input-hint">USE ARROWS / TAB &amp; ENTER OR MOUSE</p>
+          <p id="menu-exit-note" class="menu-notice" aria-live="polite" hidden></p>
+          <p class="input-hint">ARROWS / TAB TO SELECT &middot; ENTER TO CONFIRM &middot; MOUSE SUPPORTED</p>
         </div>
       </section>
 
@@ -288,9 +314,36 @@
                 SOUND: ACTIVE
               </button>
             </div>
+
+            <div class="setting-row setting-row--inline">
+              <span class="setting-inline-label">OPTICAL PARTICLES &amp; GLOW</span>
+              <button
+                id="btn-effects-toggle"
+                class="hud-btn hud-btn--toggle"
+                type="button"
+                aria-pressed="true"
+              >
+                EFFECTS: ON
+              </button>
+            </div>
+
+            <div class="setting-row setting-row--inline">
+              <span class="setting-inline-label">DISPLAY MODE</span>
+              <button
+                id="btn-fullscreen-toggle"
+                class="hud-btn hud-btn--toggle"
+                type="button"
+                aria-pressed="false"
+              >
+                FULLSCREEN: OFF
+              </button>
+            </div>
           </div>
 
-          <div class="menu-actions">
+          <div class="menu-actions menu-actions--row">
+            <button id="btn-settings-reset" class="menu-btn" type="button">
+              RESET DEFAULTS
+            </button>
             <button id="btn-settings-back" class="menu-btn menu-btn--primary" type="button">
               BACK
             </button>
@@ -298,7 +351,122 @@
         </div>
       </section>
 
-      <!-- 7. CREDITS -->
+      <!-- 7. INSTRUCTIONS -->
+      <section
+        id="screen-instructions"
+        class="menu-screen"
+        data-state="INSTRUCTIONS"
+        aria-labelledby="instructions-title"
+        hidden
+      >
+        <div class="panel-card panel-card--wide">
+          <p class="station-tag">KEEPER'S FIELD MANUAL</p>
+          <h2 id="instructions-title" class="panel-title">INSTRUCTIONS</h2>
+          <p class="panel-subtitle">
+            Redirect Fresnel beacon beams across seven abandoned lighthouse chambers to unlock each stairwell exit.
+          </p>
+
+          <div class="instructions-grid">
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--gold" aria-hidden="true"></span>
+                OBJECTIVE &amp; PROGRESSION
+              </h3>
+              <p>
+                Route light beams into every <strong>Beacon Receiver</strong> on the deck to unseal the exit hatch.
+                Clear all <strong>7 lighthouse levels</strong> in sequence or revisit unlocked decks via Level Select.
+              </p>
+            </article>
+
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--cyan" aria-hidden="true"></span>
+                MOVEMENT &amp; INTERACTION
+              </h3>
+              <p>
+                Move with <kbd class="inline-key">W</kbd> <kbd class="inline-key">A</kbd> <kbd class="inline-key">S</kbd> <kbd class="inline-key">D</kbd> or
+                <kbd class="inline-key">Arrows</kbd>. Press <kbd class="inline-key">E</kbd> near doors to open/close, and press
+                <kbd class="inline-key">Esc</kbd> anytime to pause.
+              </p>
+            </article>
+
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--cyan" aria-hidden="true"></span>
+                PRISMS &amp; LIGHT BEAMS
+              </h3>
+              <p>
+                Stand near a <strong>Prism Stalk</strong> and press <kbd class="inline-key">E</kbd> once to select it, then press
+                <kbd class="inline-key">E</kbd> again to rotate <strong>90&deg; clockwise</strong> (0&deg; &rarr; 90&deg; &rarr; 180&deg; &rarr; 270&deg;).
+                Stone walls block beams; aligned prisms relay them across chambers.
+              </p>
+            </article>
+
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--gold" aria-hidden="true"></span>
+                BEACON RECEIVERS
+              </h3>
+              <p>
+                Each receiver accepts light only from its marked entry side. Watch the HUD counter (<code>BEACONS: X/Y</code>) turn cyan when every circuit locks.
+              </p>
+            </article>
+
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--danger" aria-hidden="true"></span>
+                PATROLLING SENTRIES
+              </h3>
+              <p>
+                Automated wardens sweep fixed patrol routes with cyan/red sight cones. Solid masonry blocks their vision; entering direct line of sight triggers an alert.
+              </p>
+            </article>
+
+            <article class="instruction-card">
+              <h3 class="instruction-heading">
+                <span class="swatch swatch--shadow" aria-hidden="true"></span>
+                3-SECOND SHADOW &amp; SEA FOG
+              </h3>
+              <p>
+                An echoing shadow replays your exact path <strong>3.0 seconds behind you</strong>—do not double back into it. Moving <span class="fog-inline">Sea-Fog Bands</span> deterministically bend beams passing through them.
+              </p>
+            </article>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-instructions-back" class="menu-btn menu-btn--primary" type="button">
+              BACK
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. LEVEL SELECT -->
+      <section
+        id="screen-level-select"
+        class="menu-screen"
+        data-state="LEVEL_SELECT"
+        aria-labelledby="level-select-title"
+        hidden
+      >
+        <div class="panel-card panel-card--wide">
+          <p class="station-tag">STATION DIRECTORY // DECKS 01&ndash;07</p>
+          <h2 id="level-select-title" class="panel-title">LEVEL SELECT</h2>
+          <p class="panel-subtitle">
+            Choose an unlocked lighthouse deck to begin or replay.
+          </p>
+
+          <div id="level-select-grid" class="level-select-grid" role="list"></div>
+
+          <div class="menu-actions">
+            <button id="btn-level-select-back" class="menu-btn menu-btn--primary" type="button">
+              BACK
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. CREDITS -->
       <section
         id="screen-credits"
         class="menu-screen"
@@ -306,22 +474,30 @@
         aria-labelledby="credits-title"
         hidden
       >
-        <div class="panel-card">
+        <div class="panel-card panel-card--wide">
           <p class="station-tag">STATION ARCHIVE</p>
           <h2 id="credits-title" class="panel-title">CREDITS</h2>
 
           <dl class="credits-list">
             <div class="credit-item">
-              <dt>GAME TITLE</dt>
-              <dd>FRESNEL PERISCOPE</dd>
+              <dt>GAME TITLE &amp; PROJECT ID</dt>
+              <dd>FRESNEL PERISCOPE (G0727)</dd>
             </div>
             <div class="credit-item">
-              <dt>PROJECT ID</dt>
-              <dd>G0727</dd>
+              <dt>GAME DESIGN &amp; ENGINEERING</dt>
+              <dd>Fresnel Periscope (G0727) Project Development Team &mdash; Design, 7-Level Campaign, Optical &amp; Stealth Systems</dd>
             </div>
             <div class="credit-item">
-              <dt>DEVELOPER</dt>
-              <dd>[Developer Credit Placeholder]</dd>
+              <dt>ART &amp; VISUAL DIRECTION</dt>
+              <dd>First-Party Procedural Canvas 2D Sprites, Tile Architecture &amp; Custom CSS3 UI</dd>
+            </div>
+            <div class="credit-item">
+              <dt>AUDIO DESIGN &amp; SYNTHESIS</dt>
+              <dd>Original Real-Time Procedural Web Audio API Sound Effects &amp; Coastal Ambience</dd>
+            </div>
+            <div class="credit-item">
+              <dt>LIBRARIES, ASSETS &amp; LICENSING</dt>
+              <dd>Zero external third-party runtime libraries, fonts, or audio/image packs used; built solely on open Web Platform standards (HTML5 Canvas 2D, CSS3, ES Modules, Web Audio API).</dd>
             </div>
           </dl>
 

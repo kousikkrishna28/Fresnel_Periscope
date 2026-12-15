@@ -48,8 +48,14 @@ export class UIManager {
       [GAME_STATES.GAME_OVER, document.getElementById('screen-game-over')],
       [GAME_STATES.VICTORY, document.getElementById('screen-victory')],
       [GAME_STATES.SETTINGS, document.getElementById('screen-settings')],
+      [GAME_STATES.INSTRUCTIONS, document.getElementById('screen-instructions')],
+      [GAME_STATES.LEVEL_SELECT, document.getElementById('screen-level-select')],
       [GAME_STATES.CREDITS, document.getElementById('screen-credits')],
     ]);
+
+    this.continueCampaignBtn = document.getElementById('btn-continue-campaign');
+    this.menuExitNote = document.getElementById('menu-exit-note');
+    this.levelSelectGrid = document.getElementById('level-select-grid');
 
     this.hudTimer = document.getElementById('hud-timer');
     this.hudPuzzleStatus = document.getElementById('hud-puzzle-status');
@@ -69,22 +75,30 @@ export class UIManager {
     this.sfxSlider = document.getElementById('slider-sfx');
     this.sfxValue = document.getElementById('value-sfx');
     this.muteToggleBtn = document.getElementById('btn-mute-toggle');
+    this.effectsToggleBtn = document.getElementById('btn-effects-toggle');
+    this.fullscreenToggleBtn = document.getElementById('btn-fullscreen-toggle');
 
     this.settings = {
       masterVolume: 85,
       musicVolume: 70,
       sfxVolume: 85,
       muted: false,
+      effectsEnabled: true,
       ...(actions.initialSettings ?? {}),
     };
 
     this.bindings = [];
+    this.handleFullscreenChange = () => this.syncDisplayControls();
   }
 
   init() {
+    this.#bindClick('btn-continue-campaign', () => this.actions.onContinueCampaign?.());
     this.#bindClick('btn-start-game', () => this.actions.onStartGame());
+    this.#bindClick('btn-level-select', () => this.actions.onOpenLevelSelect?.());
+    this.#bindClick('btn-instructions', () => this.actions.onOpenInstructions?.());
     this.#bindClick('btn-settings', () => this.actions.onOpenSettings());
     this.#bindClick('btn-credits', () => this.actions.onOpenCredits());
+    this.#bindClick('btn-exit-game', () => this.#handleExitRequest());
 
     this.#bindClick('btn-pause', () => this.actions.onPause());
     this.#bindClick('btn-dev-gameover', () => this.actions.onDevGameOver());
@@ -100,10 +114,19 @@ export class UIManager {
     this.#bindClick('btn-continue', () => this.actions.onContinueVictory());
     this.#bindClick('btn-victory-menu', () => this.actions.onReturnToMenu());
 
+    this.#bindClick('btn-settings-reset', () => {
+      const defaults = this.actions.onResetSettings?.();
+      if (defaults) {
+        this.syncAudioControls(defaults);
+      }
+    });
     this.#bindClick('btn-settings-back', () => this.actions.onReturnToMenu());
+    this.#bindClick('btn-instructions-back', () => this.actions.onReturnToMenu());
+    this.#bindClick('btn-level-select-back', () => this.actions.onReturnToMenu());
     this.#bindClick('btn-credits-back', () => this.actions.onReturnToMenu());
 
     this.syncAudioControls();
+    this.syncDisplayControls();
 
     if (this.masterSlider) {
       const onMasterInput = () => {
@@ -144,6 +167,46 @@ export class UIManager {
       this.muteToggleBtn.addEventListener('click', onMuteClick);
       this.bindings.push([this.muteToggleBtn, 'click', onMuteClick]);
     }
+
+    if (this.effectsToggleBtn) {
+      const onEffectsClick = () => {
+        this.settings.effectsEnabled = !this.settings.effectsEnabled;
+        this.syncAudioControls();
+        this.actions.onSettingsChange?.({ ...this.settings });
+      };
+      this.effectsToggleBtn.addEventListener('click', onEffectsClick);
+      this.bindings.push([this.effectsToggleBtn, 'click', onEffectsClick]);
+    }
+
+    if (this.fullscreenToggleBtn) {
+      const onFullscreenClick = () => {
+        this.#toggleFullscreen();
+      };
+      this.fullscreenToggleBtn.addEventListener('click', onFullscreenClick);
+      this.bindings.push([this.fullscreenToggleBtn, 'click', onFullscreenClick]);
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('fullscreenchange', this.handleFullscreenChange);
+      this.bindings.push([document, 'fullscreenchange', this.handleFullscreenChange]);
+    }
+
+    if (this.levelSelectGrid) {
+      const onLevelGridClick = (event) => {
+        const card =
+          event.target instanceof Element ? event.target.closest('.level-card') : null;
+        if (!card || card.disabled) {
+          return;
+        }
+        const levelNum = Number(card.dataset.levelNumber);
+        if (Number.isInteger(levelNum)) {
+          this.actions.onMenuInteraction?.('click');
+          this.actions.onSelectLevel?.(levelNum);
+        }
+      };
+      this.levelSelectGrid.addEventListener('click', onLevelGridClick);
+      this.bindings.push([this.levelSelectGrid, 'click', onLevelGridClick]);
+    }
   }
 
   syncAudioControls(nextSettings) {
@@ -172,6 +235,123 @@ export class UIManager {
       const muted = Boolean(this.settings.muted);
       this.muteToggleBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
       this.muteToggleBtn.textContent = muted ? 'SOUND: MUTED' : 'SOUND: ACTIVE';
+    }
+    if (this.effectsToggleBtn) {
+      const enabled = Boolean(this.settings.effectsEnabled ?? true);
+      this.effectsToggleBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      this.effectsToggleBtn.textContent = enabled ? 'EFFECTS: ON' : 'EFFECTS: OFF';
+    }
+  }
+
+  syncDisplayControls() {
+    if (!this.fullscreenToggleBtn || typeof document === 'undefined') {
+      return;
+    }
+    const supported = Boolean(document.fullscreenEnabled);
+    this.fullscreenToggleBtn.disabled = !supported;
+    if (!supported) {
+      this.fullscreenToggleBtn.setAttribute('aria-pressed', 'false');
+      this.fullscreenToggleBtn.textContent = 'FULLSCREEN: N/A';
+      return;
+    }
+    const active = Boolean(document.fullscreenElement);
+    this.fullscreenToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    this.fullscreenToggleBtn.textContent = active ? 'FULLSCREEN: ON' : 'FULLSCREEN: OFF';
+  }
+
+  #toggleFullscreen() {
+    if (typeof document === 'undefined' || !document.fullscreenEnabled) {
+      this.syncDisplayControls();
+      return;
+    }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {
+        this.syncDisplayControls();
+      });
+    } else {
+      const target = document.documentElement;
+      if (target && typeof target.requestFullscreen === 'function') {
+        target.requestFullscreen().catch(() => {
+          this.syncDisplayControls();
+        });
+      }
+    }
+  }
+
+  #handleExitRequest() {
+    if (typeof window !== 'undefined') {
+      try {
+        window.close();
+      } catch {
+        // Browsers ignore window.close() on tabs not opened via script
+      }
+    }
+    if (this.menuExitNote) {
+      this.menuExitNote.textContent =
+        'Browser security prevents closing this window via script. You may close this tab safely.';
+      this.menuExitNote.hidden = false;
+    }
+  }
+
+  /**
+   * Update conditional Continue button and Level Select cards from real campaign progress.
+   * @param {{
+   *   hasSavedProgress: boolean,
+   *   continueLevelNumber: number,
+   *   highestUnlockedLevel: number,
+   *   levels: Array<{ index: number, id: string, levelNumber: number, name: string, description: string }>
+   * }} progress
+   */
+  updateCampaignProgress(progress) {
+    if (!progress) {
+      return;
+    }
+
+    if (this.continueCampaignBtn) {
+      const showContinue = Boolean(progress.hasSavedProgress);
+      this.continueCampaignBtn.hidden = !showContinue;
+      if (showContinue) {
+        const padded = String(progress.continueLevelNumber ?? 1).padStart(2, '0');
+        this.continueCampaignBtn.textContent = `CONTINUE (LEVEL ${padded})`;
+      }
+    }
+
+    if (this.levelSelectGrid && Array.isArray(progress.levels)) {
+      this.levelSelectGrid.replaceChildren();
+      const unlockedMax = Math.max(1, Number(progress.highestUnlockedLevel ?? 1));
+
+      for (const lvl of progress.levels) {
+        const unlocked = lvl.levelNumber <= unlockedMax;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'level-card';
+        card.disabled = !unlocked;
+        card.dataset.levelNumber = String(lvl.levelNumber);
+
+        const header = document.createElement('span');
+        header.className = 'level-card-header';
+
+        const num = document.createElement('span');
+        num.className = 'level-card-num';
+        num.textContent = `LEVEL ${String(lvl.levelNumber).padStart(2, '0')}`;
+
+        const status = document.createElement('span');
+        status.className = 'level-card-status';
+        status.textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
+
+        header.append(num, status);
+
+        const title = document.createElement('span');
+        title.className = 'level-card-title';
+        title.textContent = lvl.name;
+
+        const desc = document.createElement('span');
+        desc.className = 'level-card-desc';
+        desc.textContent = lvl.description;
+
+        card.append(header, title, desc);
+        this.levelSelectGrid.append(card);
+      }
     }
   }
 
@@ -224,6 +404,14 @@ export class UIManager {
           ? 'PLAY AGAIN (LEVEL 01)'
           : `CONTINUE (${meta.nextLevelName ?? 'NEXT LEVEL'})`;
       }
+    }
+
+    if (nextState === GAME_STATES.MAIN_MENU && this.menuExitNote) {
+      this.menuExitNote.hidden = true;
+    }
+
+    if (nextState === GAME_STATES.SETTINGS) {
+      this.syncDisplayControls();
     }
 
     // Focus primary control on modal/menu screens for immediate Enter/Arrow usage
@@ -323,7 +511,7 @@ export class UIManager {
       return [];
     }
     return Array.from(
-      activeScreen.querySelectorAll('button:not([disabled]), input:not([disabled])')
+      activeScreen.querySelectorAll('button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden])')
     );
   }
 

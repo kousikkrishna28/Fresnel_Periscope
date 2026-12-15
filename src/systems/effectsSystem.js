@@ -15,6 +15,7 @@ export class EffectsSystem {
   constructor(options = {}) {
     const pCount = Math.max(24, options.maxParticles ?? DEFAULT_PARTICLE_POOL_SIZE);
     const rCount = Math.max(8, options.maxRings ?? DEFAULT_RING_POOL_SIZE);
+    this.enabled = options.enabled ?? true;
 
     this.particles = Array.from({ length: pCount }, () => ({
       active: false,
@@ -87,7 +88,17 @@ export class EffectsSystem {
     return slot;
   }
 
+  setEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+    if (!this.enabled) {
+      this.clear();
+    }
+  }
+
   #spawnParticle({ x, y, vx, vy, size, maxLife, color, alpha, drag = 0.94, additive = true }) {
+    if (!this.enabled) {
+      return;
+    }
     const p = this.#allocParticle();
     p.active = true;
     p.x = x;
@@ -104,6 +115,9 @@ export class EffectsSystem {
   }
 
   #spawnRing({ x, y, startRadius, maxRadius, maxLife, color, lineWidth = 1.8, alpha = 0.7 }) {
+    if (!this.enabled) {
+      return;
+    }
     const r = this.#allocRing();
     r.active = true;
     r.x = x;
@@ -291,7 +305,7 @@ export class EffectsSystem {
    * @param {number} dt
    */
   update(dt) {
-    if (dt <= 0) {
+    if (!this.enabled || dt <= 0) {
       return;
     }
 
@@ -328,6 +342,9 @@ export class EffectsSystem {
    * @param {CanvasRenderingContext2D} ctx
    */
   render(ctx) {
+    if (!this.enabled) {
+      return;
+    }
     ctx.save();
 
     // Non-additive atmospheric dust/mist motes

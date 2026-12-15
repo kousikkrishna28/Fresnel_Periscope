@@ -14,6 +14,7 @@ export const DEFAULT_AUDIO_SETTINGS = Object.freeze({
   musicVolume: 70,
   sfxVolume: 85,
   muted: false,
+  effectsEnabled: true,
 });
 
 function clampPercent(value, fallback) {
@@ -84,6 +85,9 @@ export class AudioManager {
         DEFAULT_AUDIO_SETTINGS.sfxVolume
       ),
       muted: Boolean(overrides.muted ?? saved.muted ?? DEFAULT_AUDIO_SETTINGS.muted),
+      effectsEnabled: Boolean(
+        overrides.effectsEnabled ?? saved.effectsEnabled ?? DEFAULT_AUDIO_SETTINGS.effectsEnabled
+      ),
     };
   }
 
@@ -115,7 +119,17 @@ export class AudioManager {
     if (next.muted !== undefined) {
       this.settings.muted = Boolean(next.muted);
     }
+    if (next.effectsEnabled !== undefined) {
+      this.settings.effectsEnabled = Boolean(next.effectsEnabled);
+    }
 
+    this.#persistSettings();
+    this.#applyGainLevels();
+    return this.getSettings();
+  }
+
+  resetSettings() {
+    this.settings = { ...DEFAULT_AUDIO_SETTINGS };
     this.#persistSettings();
     this.#applyGainLevels();
     return this.getSettings();

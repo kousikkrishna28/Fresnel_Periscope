@@ -305,12 +305,17 @@ export class InputManager {
       return;
     }
 
-    // Escape: Pause / Resume during gameplay, or Back in Settings / Credits
+    // Escape: Pause / Resume during gameplay, or Back in Settings / Instructions / Level Select / Credits
     if (event.key === 'Escape') {
       event.preventDefault();
       if (state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED) {
         this.onPauseToggle();
-      } else if (state === GAME_STATES.SETTINGS || state === GAME_STATES.CREDITS) {
+      } else if (
+        state === GAME_STATES.SETTINGS ||
+        state === GAME_STATES.INSTRUCTIONS ||
+        state === GAME_STATES.LEVEL_SELECT ||
+        state === GAME_STATES.CREDITS
+      ) {
         this.onBackToMenu();
       }
       return;

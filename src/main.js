@@ -93,8 +93,12 @@ class FresnelPeriscopeGame {
     this.hud = new HUD();
     this.notifications = new NotificationSystem({ maxVisible: 3 });
     this.audio = new AudioManager();
-    this.effects = new EffectsSystem();
+    this.effects = new EffectsSystem({
+      enabled: this.audio.getSettings().effectsEnabled,
+    });
     this.sound = this.audio;
+    this.progressStorageKey = 'fresnel_periscope_progress_v1';
+    this.campaignProgress = this.#loadSavedProgress();
     this.gameTimer = new GameTimer({
       onExpire: () => {
         if (this.stateManager.getState() === GAME_STATES.PLAYING) {
@@ -150,7 +154,18 @@ class FresnelPeriscopeGame {
     this.levelCompletion = new LevelCompletionManager({
       onComplete: () => {
         this.sound.playLevelComplete();
-        this.levelManager.completeCurrentLevel();
+        const result = this.levelManager.completeCurrentLevel();
+        const info = this.levelManager.getCurrentLevelInfo();
+        if (info) {
+          const total = this.levelManager.getCount();
+          const nextNum = result.hasNextLevel
+            ? Math.min(total, info.levelNumber + 1)
+            : info.levelNumber;
+          this.#saveProgress({
+            highestUnlockedLevel: Math.max(this.campaignProgress.highestUnlockedLevel, nextNum),
+            continueLevelNumber: nextNum,
+          });
+        }
         this.stateManager.transition(GAME_STATES.VICTORY);
       },
     });
@@ -194,6 +209,23 @@ class FresnelPeriscopeGame {
       initialSettings: this.audio.getSettings(),
       onStartGame: () =>
         this.stateManager.transition(GAME_STATES.PLAYING, { startCampaign: true }),
+      onContinueCampaign: () => {
+        if (!this.campaignProgress.hasSavedProgress) {
+          return;
+        }
+        this.stateManager.transition(GAME_STATES.PLAYING, {
+          loadLevelNumber: this.campaignProgress.continueLevelNumber,
+        });
+      },
+      onOpenLevelSelect: () => this.stateManager.transition(GAME_STATES.LEVEL_SELECT),
+      onOpenInstructions: () => this.stateManager.transition(GAME_STATES.INSTRUCTIONS),
+      onSelectLevel: (levelNumber) => {
+        if (levelNumber <= this.campaignProgress.highestUnlockedLevel) {
+          this.stateManager.transition(GAME_STATES.PLAYING, {
+            loadLevelNumber: levelNumber,
+          });
+        }
+      },
       onOpenSettings: () => this.stateManager.transition(GAME_STATES.SETTINGS),
       onOpenCredits: () => this.stateManager.transition(GAME_STATES.CREDITS),
       onPause: () => this.stateManager.transition(GAME_STATES.PAUSED),
@@ -210,10 +242,29 @@ class FresnelPeriscopeGame {
       },
       onDevGameOver: () => this.stateManager.transition(GAME_STATES.GAME_OVER),
       onDevVictory: () => {
-        this.levelManager.completeCurrentLevel();
+        const result = this.levelManager.completeCurrentLevel();
+        const info = this.levelManager.getCurrentLevelInfo();
+        if (info) {
+          const total = this.levelManager.getCount();
+          const nextNum = result.hasNextLevel
+            ? Math.min(total, info.levelNumber + 1)
+            : info.levelNumber;
+          this.#saveProgress({
+            highestUnlockedLevel: Math.max(this.campaignProgress.highestUnlockedLevel, nextNum),
+            continueLevelNumber: nextNum,
+          });
+        }
         this.stateManager.transition(GAME_STATES.VICTORY);
       },
-      onSettingsChange: (settings) => this.audio.setSettings(settings),
+      onSettingsChange: (settings) => {
+        const updated = this.audio.setSettings(settings);
+        this.effects.setEnabled(updated.effectsEnabled);
+      },
+      onResetSettings: () => {
+        const defaults = this.audio.resetSettings();
+        this.effects.setEnabled(defaults.effectsEnabled);
+        return defaults;
+      },
       onMenuInteraction: (kind) => this.audio.playMenuAction(kind),
     });
 
@@ -262,6 +313,7 @@ class FresnelPeriscopeGame {
     this.#registerStates();
     this.#resetLevelRun();
     this.ui.init();
+    this.#syncCampaignUI();
     this.input.init();
 
     this.loop = new GameLoop({
@@ -743,6 +795,7 @@ class FresnelPeriscopeGame {
     // 1. MAIN_MENU: reset to Level 01 backdrop behind menu
     this.stateManager.register(GAME_STATES.MAIN_MENU, {
       enter: () => {
+        this.#syncCampaignUI();
         if (this.levelManager.currentIndex !== 0) {
           const map = this.levelManager.startCampaign();
           if (map) {
@@ -769,6 +822,24 @@ class FresnelPeriscopeGame {
           if (map) {
             this.#applyLoadedMap(map);
             switchedLevel = true;
+            this.#saveProgress({
+              highestUnlockedLevel: Math.max(this.campaignProgress.highestUnlockedLevel, 1),
+              continueLevelNumber: 1,
+            });
+          }
+          this.#resetLevelRun();
+        } else if (Number.isInteger(payload.loadLevelNumber)) {
+          const map = this.levelManager.loadLevelByNumber(payload.loadLevelNumber);
+          if (map) {
+            this.#applyLoadedMap(map);
+            switchedLevel = true;
+            this.#saveProgress({
+              highestUnlockedLevel: Math.max(
+                this.campaignProgress.highestUnlockedLevel,
+                map.levelNumber
+              ),
+              continueLevelNumber: map.levelNumber,
+            });
           }
           this.#resetLevelRun();
         } else if (payload.loadNext) {
@@ -776,6 +847,13 @@ class FresnelPeriscopeGame {
           if (res.advanced && res.gameMap) {
             this.#applyLoadedMap(res.gameMap);
             switchedLevel = true;
+            this.#saveProgress({
+              highestUnlockedLevel: Math.max(
+                this.campaignProgress.highestUnlockedLevel,
+                res.gameMap.levelNumber
+              ),
+              continueLevelNumber: res.gameMap.levelNumber,
+            });
           }
           this.#resetLevelRun();
         } else if (payload.restart) {
@@ -1014,12 +1092,96 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.SETTINGS),
     });
 
-    // 7. CREDITS
+    // 7. INSTRUCTIONS
+    this.stateManager.register(GAME_STATES.INSTRUCTIONS, {
+      update: (dt) => {
+        this.scene.update(dt * 0.4);
+      },
+      render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.INSTRUCTIONS),
+    });
+
+    // 8. LEVEL_SELECT
+    this.stateManager.register(GAME_STATES.LEVEL_SELECT, {
+      enter: () => {
+        this.#syncCampaignUI();
+      },
+      update: (dt) => {
+        this.scene.update(dt * 0.4);
+      },
+      render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.LEVEL_SELECT),
+    });
+
+    // 9. CREDITS
     this.stateManager.register(GAME_STATES.CREDITS, {
       update: (dt) => {
         this.scene.update(dt * 0.4);
       },
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.CREDITS),
+    });
+  }
+
+  #loadSavedProgress() {
+    const total = Math.max(1, this.levelManager.getCount());
+    const fallback = {
+      hasSavedProgress: false,
+      highestUnlockedLevel: 1,
+      continueLevelNumber: 1,
+    };
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return fallback;
+    }
+    try {
+      const raw = window.localStorage.getItem(this.progressStorageKey);
+      if (!raw) {
+        return fallback;
+      }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        return fallback;
+      }
+      const unlocked = Math.max(
+        1,
+        Math.min(total, Math.floor(Number(parsed.highestUnlockedLevel) || 1))
+      );
+      const cont = Math.max(
+        1,
+        Math.min(unlocked, Math.floor(Number(parsed.continueLevelNumber) || 1))
+      );
+      return {
+        hasSavedProgress: true,
+        highestUnlockedLevel: unlocked,
+        continueLevelNumber: cont,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  #saveProgress({ highestUnlockedLevel, continueLevelNumber }) {
+    const total = Math.max(1, this.levelManager.getCount());
+    const unlocked = Math.max(1, Math.min(total, Math.floor(Number(highestUnlockedLevel) || 1)));
+    const cont = Math.max(1, Math.min(unlocked, Math.floor(Number(continueLevelNumber) || 1)));
+
+    this.campaignProgress = {
+      hasSavedProgress: true,
+      highestUnlockedLevel: unlocked,
+      continueLevelNumber: cont,
+    };
+
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(this.progressStorageKey, JSON.stringify(this.campaignProgress));
+      } catch {
+        // Ignore blocked storage cleanly
+      }
+    }
+    this.#syncCampaignUI();
+  }
+
+  #syncCampaignUI() {
+    this.ui?.updateCampaignProgress({
+      ...this.campaignProgress,
+      levels: this.levelManager.getLevels(),
     });
   }
 
