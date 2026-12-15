@@ -174,10 +174,11 @@ export class UIManager {
   }
 
   /**
-   * Update temporary dev-only input telemetry in PLAYING HUD.
-   * @param {{ heldKeys: string[], mouse: { x: number, y: number, clicked: boolean } }} snapshot
+   * Update temporary dev-only input and player telemetry in PLAYING HUD.
+   * @param {{ heldKeys: string[], mouse: { x: number, y: number, lastClick: { x: number, y: number } | null } }} snapshot
+   * @param {{ x: number, y: number, animState: string }} [playerSnapshot]
    */
-  updateDevInput(snapshot) {
+  updateDevInput(snapshot, playerSnapshot) {
     if (!this.devInputReadout || !snapshot) {
       return;
     }
@@ -188,7 +189,10 @@ export class UIManager {
     const clickInfo = snapshot.mouse.lastClick
       ? ` | CLICK: ${Math.round(snapshot.mouse.lastClick.x)}, ${Math.round(snapshot.mouse.lastClick.y)}`
       : '';
-    this.devInputReadout.textContent = `KEYS: ${keysText} | MOUSE: ${mx}, ${my}${clickInfo}`;
+    const posInfo = playerSnapshot
+      ? ` | POS: ${Math.round(playerSnapshot.x)}, ${Math.round(playerSnapshot.y)} (${playerSnapshot.animState})`
+      : '';
+    this.devInputReadout.textContent = `KEYS: ${keysText}${posInfo} | MOUSE: ${mx}, ${my}${clickInfo}`;
   }
 
   /**

@@ -9,7 +9,9 @@ import { Viewport } from './core/viewport.js';
 import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
+import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
+import { renderPlayer } from './render/playerRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -22,6 +24,7 @@ class FresnelPeriscopeGame {
     this.input = null;
     this.loop = null;
     this.scene = new LighthouseScene();
+    this.player = new Player();
 
     this.watchSeconds = 0;
     this.isInitialized = false;
@@ -137,6 +140,7 @@ class FresnelPeriscopeGame {
       enter: () => {
         this.watchSeconds = 0;
         this.scene.reset();
+        this.player.reset();
         if (this.input) {
           this.input.mouse.lastClick = null;
         }
@@ -147,44 +151,58 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.MAIN_MENU),
     });
 
-    // 2. PLAYING: active chamber simulation & input telemetry update (no movement yet)
+    // 2. PLAYING: active chamber simulation, player movement, and HUD telemetry
     this.stateManager.register(GAME_STATES.PLAYING, {
       enter: (_prevState, payload = {}) => {
         if (payload.restart) {
           this.watchSeconds = 0;
           this.scene.reset();
+          this.player.reset();
           if (this.input) {
             this.input.mouse.lastClick = null;
           }
         }
         this.ui.updateWatchTimer(this.watchSeconds);
-        this.ui.updateDevInput(this.input?.getSnapshot());
+        this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },
       update: (dt) => {
         this.watchSeconds += dt;
         this.scene.update(dt);
+        this.player.update(dt, this.input.getMovementVector());
         this.ui.updateWatchTimer(this.watchSeconds);
-        this.ui.updateDevInput(this.input?.getSnapshot());
+        this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },
-      render: (ctx) => this.scene.render(ctx, GAME_STATES.PLAYING),
+      render: (ctx) => {
+        this.scene.render(ctx, GAME_STATES.PLAYING);
+        renderPlayer(ctx, this.player);
+      },
     });
 
-    // 3. PAUSED: simulation completely halted; frozen frame rendered behind modal
+    // 3. PAUSED: simulation completely halted; frozen scene & player behind modal
     this.stateManager.register(GAME_STATES.PAUSED, {
       update: () => {},
-      render: (ctx) => this.scene.render(ctx, GAME_STATES.PAUSED),
+      render: (ctx) => {
+        this.scene.render(ctx, GAME_STATES.PAUSED);
+        renderPlayer(ctx, this.player);
+      },
     });
 
-    // 4. GAME_OVER: simulation halted; frozen scene behind failure overlay
+    // 4. GAME_OVER: simulation halted; frozen scene & player behind failure overlay
     this.stateManager.register(GAME_STATES.GAME_OVER, {
       update: () => {},
-      render: (ctx) => this.scene.render(ctx, GAME_STATES.GAME_OVER),
+      render: (ctx) => {
+        this.scene.render(ctx, GAME_STATES.GAME_OVER);
+        renderPlayer(ctx, this.player);
+      },
     });
 
-    // 5. VICTORY: simulation halted; lit chamber behind victory overlay
+    // 5. VICTORY: simulation halted; lit chamber & player behind victory overlay
     this.stateManager.register(GAME_STATES.VICTORY, {
       update: () => {},
-      render: (ctx) => this.scene.render(ctx, GAME_STATES.VICTORY),
+      render: (ctx) => {
+        this.scene.render(ctx, GAME_STATES.VICTORY);
+        renderPlayer(ctx, this.player);
+      },
     });
 
     // 6. SETTINGS: ambient backdrop continues gently behind settings panel
