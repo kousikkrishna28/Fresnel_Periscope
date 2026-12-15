@@ -248,21 +248,22 @@ class FresnelPeriscopeGame {
     }
   }
 
-  #interactWithPrism(prism) {
+  #interactWithPrism(prism, playerBounds) {
     if (!prism.active) {
       return;
     }
 
-    if (prism.selected) {
-      prism.setSelected(false);
-      this.selectedPrism = null;
+    if (!prism.selected) {
+      for (const item of this.prisms) {
+        item.setSelected(item.id === prism.id);
+      }
+      this.selectedPrism = prism;
       return;
     }
 
-    for (const item of this.prisms) {
-      item.setSelected(item.id === prism.id);
+    if (prism.canRotate(playerBounds)) {
+      prism.rotateClockwise();
     }
-    this.selectedPrism = prism;
   }
 
   #renderWorld(ctx, stateName) {
@@ -334,7 +335,7 @@ class FresnelPeriscopeGame {
             this.#syncColliders();
           }
         } else if (this.nearbyPrism && this.input.isKeyPressed(this.nearbyPrism.interactKey)) {
-          this.#interactWithPrism(this.nearbyPrism);
+          this.#interactWithPrism(this.nearbyPrism, preBounds);
         }
 
         for (const door of this.doors) {

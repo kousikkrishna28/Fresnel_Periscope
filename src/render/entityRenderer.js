@@ -214,9 +214,22 @@ export function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
  */
 export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
   for (const prism of prisms) {
-    const { x, y, width, height, orientation, active, selected, pulseTime } = prism;
+    const {
+      x,
+      y,
+      width,
+      height,
+      orientation,
+      visualAngle,
+      active,
+      selected,
+      isRotating,
+      completionFlash,
+      pulseTime,
+    } = prism;
     const isNearby = prism.id === nearbyPrismId;
     const pulse = 0.65 + 0.35 * Math.sin(pulseTime * 4.2);
+    const renderAngle = Number.isFinite(visualAngle) ? visualAngle : orientation;
 
     const baseHalfW = Math.max(10, Math.round(width * 0.44));
     const headY = y - Math.round(height * 0.14);
@@ -293,10 +306,20 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
       ctx.fill();
     }
 
-    // Rotated Prism Head & Orientation Indicator (0°=Right, 90°=Down, 180°=Left, 270°=Up)
+    // Expanding visual confirmation ring when a 90° rotation completes
+    if (completionFlash > 0) {
+      const expand = (1 - completionFlash) * 16;
+      ctx.strokeStyle = `rgba(245, 199, 106, ${(completionFlash * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x, headY, 14 + expand, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rotated Prism Head & Orientation Indicator (smoothly animated via visualAngle)
     ctx.save();
     ctx.translate(x, headY);
-    ctx.rotate((orientation * Math.PI) / 180);
+    ctx.rotate((renderAngle * Math.PI) / 180);
 
     // Outer optical housing diamond/wedge pointing along orientation (+X in local frame)
     ctx.fillStyle = PALETTE.shadow;
@@ -337,16 +360,21 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
 
     ctx.restore();
 
-    // Floating nearby interaction prompt
+    // Floating nearby interaction prompt & rotation completion feedback
     if (isNearby && showPrompts) {
       let promptText = selected
-        ? `[E] DESELECT (${orientation}°)`
+        ? `[E] ROTATE (${orientation}°)`
         : `[E] SELECT (${orientation}°)`;
       let borderColor = selected ? PALETTE.cyan : PALETTE.gold;
 
       if (!active) {
         promptText = `INACTIVE (${orientation}°)`;
         borderColor = PALETTE.fog;
+      } else if (isRotating) {
+        promptText = `ROTATING → ${orientation}°`;
+      } else if (completionFlash > 0.35) {
+        promptText = `SET ${orientation}°`;
+        borderColor = PALETTE.gold;
       }
 
       const pillW = Math.max(108, promptText.length * 7.4 + 16);
