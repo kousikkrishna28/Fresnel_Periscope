@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Fresnel Periscope — A 2D coastal horror puzzle game." />
+  <title>FRESNEL PERISCOPE</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main id="game-container" class="game-container">
+    <canvas
+      id="game-canvas"
+      class="game-canvas"
+      aria-label="Fresnel Periscope coastal lighthouse scene"
+    ></canvas>
+
+    <!-- Atmospheric vignette & scanline texture layer -->
+    <div class="atmosphere-vignette" aria-hidden="true"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-overlay" class="ui-overlay">
+      <!-- Title Screen -->
+      <section
+        id="title-screen"
+        class="title-screen is-visible"
+        aria-labelledby="game-title"
+      >
+        <div class="title-card">
+          <p class="station-tag">STATION G0727 // OUTER REEF LIGHT</p>
+          <h1 id="game-title" class="game-title">FRESNEL PERISCOPE</h1>
+          <p class="game-subtitle">
+            Keep the beam alive. Watch what moves beneath the fog.
+          </p>
+
+          <div class="title-actions">
+            <button
+              id="start-button"
+              class="start-button"
+              type="button"
+            >
+              START GAME
+            </button>
+          </div>
+
+          <p id="status-readout" class="status-readout" aria-live="polite">
+            SYSTEM STANDBY
+          </p>
+        </div>
+      </section>
+
+      <!-- Initialized Phase 01 Ready Overlay (no gameplay mechanics yet) -->
+      <section
+        id="session-overlay"
+        class="session-overlay"
+        aria-live="polite"
+        hidden
+      >
+        <div class="session-banner">
+          <span class="session-indicator" aria-hidden="true"></span>
+          <span id="session-status" class="session-status">
+            SYSTEM INITIALIZED — WATCH STANDING BY
+          </span>
+          <button
+            id="return-button"
+            class="return-button"
+            type="button"
+          >
+            TITLE
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
