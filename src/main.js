@@ -10,12 +10,14 @@ import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
 import { CollisionSystem } from './systems/collisionSystem.js';
+import { LightBeamSystem } from './systems/lightBeamSystem.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
 import { renderDoors, renderExits, renderPrisms } from './render/entityRenderer.js';
+import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -32,6 +34,7 @@ class FresnelPeriscopeGame {
     this.doors = this.gameMap.doors;
     this.exits = this.gameMap.exits;
     this.prisms = this.gameMap.prisms;
+    this.lightSources = this.gameMap.lightSources;
     this.nearbyDoor = null;
     this.nearbyPrism = null;
     this.selectedPrism = null;
@@ -42,6 +45,11 @@ class FresnelPeriscopeGame {
     this.collisionSystem = new CollisionSystem({
       worldBounds: { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
     });
+    this.lightBeamSystem = new LightBeamSystem({
+      worldBounds: { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
+    });
+    this.lightBeamSystem.setSources(this.lightSources);
+    this.lightBeamSystem.setPrisms(this.prisms);
     this.player = new Player({
       spawnX: this.gameMap.spawn.x,
       spawnY: this.gameMap.spawn.y,
@@ -175,6 +183,9 @@ class FresnelPeriscopeGame {
     for (const prism of this.prisms) {
       prism.reset();
     }
+    for (const source of this.lightSources) {
+      source.reset();
+    }
 
     this.nearbyDoor = null;
     this.nearbyPrism = null;
@@ -186,6 +197,7 @@ class FresnelPeriscopeGame {
       completionMessage: this.gameMap.completionMessage,
     });
     this.#syncColliders();
+    this.lightBeamSystem.recalculate();
   }
 
   #syncColliders() {
@@ -196,7 +208,9 @@ class FresnelPeriscopeGame {
         activeDoorColliders.push(collider);
       }
     }
-    this.collisionSystem.setSolids([...this.gameMap.colliders, ...activeDoorColliders]);
+    const solids = [...this.gameMap.colliders, ...activeDoorColliders];
+    this.collisionSystem.setSolids(solids);
+    this.lightBeamSystem.setObstacles(solids);
   }
 
   /**
@@ -262,7 +276,9 @@ class FresnelPeriscopeGame {
     }
 
     if (prism.canRotate(playerBounds)) {
-      prism.rotateClockwise();
+      if (prism.rotateClockwise()) {
+        this.lightBeamSystem.markDirty();
+      }
     }
   }
 
@@ -276,6 +292,8 @@ class FresnelPeriscopeGame {
       stateName === GAME_STATES.PLAYING,
       this.nearbyDoor ? this.nearbyDoor.isBlockedByPlayer(this.player.getBounds()) : false
     );
+    renderLightSources(ctx, this.lightSources, this.scene.elapsed);
+    renderLightBeams(ctx, this.lightBeamSystem.getSegments(), this.scene.elapsed);
     renderPrisms(
       ctx,
       this.prisms,
@@ -344,6 +362,9 @@ class FresnelPeriscopeGame {
         for (const prism of this.prisms) {
           prism.update(dt);
         }
+
+        // Recalculate beam paths only when dirty (prism rotated / door toggled)
+        this.lightBeamSystem.update();
 
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
 

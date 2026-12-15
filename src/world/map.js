@@ -9,6 +9,7 @@ import { TileMap } from './tileMap.js';
 import { Door } from '../entities/door.js';
 import { ExitZone } from '../entities/exit.js';
 import { Prism } from '../entities/prism.js';
+import { LightSource } from '../systems/lightBeamSystem.js';
 
 /**
  * Primary Lighthouse Interior Map (32 x 18 tiles at 40px = 1280 x 720)
@@ -56,7 +57,7 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
   ],
   // Non-blocking architectural props & furniture details (tile coordinates)
   decorations: [
-    { kind: 'sea_lock_door', col: 0.15, row: 9.8, widthTiles: 0.75, heightTiles: 2.4 },
+    { kind: 'sea_lock_door', col: 0.15, row: 7.4, widthTiles: 0.75, heightTiles: 2.4 },
     { kind: 'storm_window', col: 12.2, row: 4.12, widthTiles: 1.8, heightTiles: 0.78 },
     { kind: 'storm_window', col: 17.8, row: 4.12, widthTiles: 1.8, heightTiles: 0.78 },
     { kind: 'storm_window', col: 25.0, row: 0.12, widthTiles: 1.6, heightTiles: 0.78 },
@@ -136,21 +137,35 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
       label: 'Upper Deck Stairwell',
     },
   ],
+  // Lighthouse optical beam sources (tile coordinates)
+  lightSources: [
+    {
+      id: 'emitter-entrance',
+      col: 1.1,
+      row: 11.5,
+      direction: 0,
+      maxLength: 2600,
+      width: 6,
+      color: 'gold',
+      active: true,
+      label: 'Primary Fresnel Emitter',
+    },
+  ],
   // Optical Fresnel prism stalks (tile coordinates; 0, 90, 180, 270 degrees)
   prisms: [
     {
       id: 'prism-entrance',
       col: 5.5,
-      row: 8.5,
-      orientation: 0,
+      row: 11.5,
+      orientation: 270,
       active: true,
       label: 'Entrance Relay Prism',
     },
     {
       id: 'prism-central-north',
       col: 15.5,
-      row: 7.5,
-      orientation: 90,
+      row: 8.5,
+      orientation: 0,
       active: true,
       label: 'Central North Prism',
     },
@@ -173,8 +188,8 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
     {
       id: 'prism-east-wing',
       col: 26.5,
-      row: 7.5,
-      orientation: 0,
+      row: 8.5,
+      orientation: 270,
       active: true,
       label: 'Stairwell Approach Prism',
     },
@@ -228,6 +243,15 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
       })
   );
 
+  const lightSources = (mapData.lightSources ?? []).map(
+    (s) =>
+      new LightSource({
+        ...s,
+        x: tileMap.originX + s.col * size,
+        y: tileMap.originY + s.row * size,
+      })
+  );
+
   return {
     id: mapData.id,
     name: mapData.name,
@@ -238,6 +262,7 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     doors,
     exits,
     prisms,
+    lightSources,
     decorations: mapData.decorations ?? [],
     lights: mapData.lights ?? [],
     foregroundLintels: mapData.foregroundLintels ?? [],

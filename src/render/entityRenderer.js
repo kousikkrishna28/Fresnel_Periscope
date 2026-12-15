@@ -232,8 +232,8 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
     const renderAngle = Number.isFinite(visualAngle) ? visualAngle : orientation;
 
     const baseHalfW = Math.max(10, Math.round(width * 0.44));
-    const headY = y - Math.round(height * 0.14);
-    const baseY = y + Math.round(height * 0.36);
+    const headY = y;
+    const baseY = y + Math.round(height * 0.4);
 
     ctx.save();
 
