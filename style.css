@@ -210,6 +210,12 @@ body {
   color: var(--text-muted);
 }
 
+.panel-meta {
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--accent-amber);
+}
+
 .menu-actions {
   width: 100%;
   display: flex;

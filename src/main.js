@@ -1,8 +1,9 @@
 /**
- * Fresnel Periscope (G0727) — Phase 06 Entry Point
+ * Fresnel Periscope (G0727) — Phase 10 Entry Point
  *
- * Reuses the single #game-canvas, Viewport, GameLoop, StateManager,
- * and LighthouseScene, and integrates the unified InputManager.
+ * Integrates interactive Doors, ExitZones, and LevelCompletionManager with the
+ * existing Viewport, GameLoop, StateManager, InputManager, CollisionSystem,
+ * TileMap, Player, and LighthouseScene.
  */
 
 import { Viewport, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './core/viewport.js';
@@ -10,10 +11,12 @@ import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
 import { CollisionSystem } from './systems/collisionSystem.js';
+import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
+import { renderDoors, renderExits } from './render/entityRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -25,7 +28,12 @@ class FresnelPeriscopeGame {
     this.viewport = null;
     this.input = null;
     this.loop = null;
+
     this.gameMap = createGameMap(LIGHTHOUSE_INTERIOR_MAP);
+    this.doors = this.gameMap.doors;
+    this.exits = this.gameMap.exits;
+    this.nearbyDoor = null;
+
     this.scene = new LighthouseScene();
     this.scene.setMap(this.gameMap);
 
@@ -37,14 +45,23 @@ class FresnelPeriscopeGame {
       spawnY: this.gameMap.spawn.y,
     });
 
+    this.levelCompletion = new LevelCompletionManager({
+      onComplete: () => {
+        this.stateManager.transition(GAME_STATES.VICTORY);
+      },
+    });
+
     this.watchSeconds = 0;
     this.isInitialized = false;
 
     this.stateManager = new StateManager({
       onStateChange: (nextState) => {
-        // Clear held keys on state transition to prevent stuck inputs across menus/pause
         this.input?.clearHeldInputs();
-        this.ui?.showState(nextState, { watchSeconds: this.watchSeconds });
+        this.ui?.showState(nextState, {
+          watchSeconds: this.watchSeconds,
+          levelName: this.gameMap.name,
+          completionMessage: this.gameMap.completionMessage,
+        });
       },
     });
 
@@ -102,7 +119,7 @@ class FresnelPeriscopeGame {
     });
 
     this.#registerStates();
-    this.collisionSystem.setSolids(this.scene.getColliders());
+    this.#resetLevelRun();
     this.ui.init();
     this.input.init();
 
@@ -142,6 +159,72 @@ class FresnelPeriscopeGame {
     this.isInitialized = false;
   }
 
+  #resetLevelRun() {
+    this.watchSeconds = 0;
+    this.scene.reset();
+    this.player.reset();
+    for (const door of this.doors) {
+      door.reset();
+    }
+    for (const exit of this.exits) {
+      exit.reset();
+    }
+    this.nearbyDoor = null;
+    this.levelCompletion.reset({
+      levelId: this.gameMap.id,
+      levelName: this.gameMap.name,
+      completionMessage: this.gameMap.completionMessage,
+    });
+    this.#syncColliders();
+  }
+
+  #syncColliders() {
+    const activeDoorColliders = [];
+    for (const door of this.doors) {
+      const collider = door.getCollider();
+      if (collider) {
+        activeDoorColliders.push(collider);
+      }
+    }
+    this.collisionSystem.setSolids([...this.gameMap.colliders, ...activeDoorColliders]);
+  }
+
+  #findNearbyDoor(playerBounds) {
+    let closest = null;
+    let closestDistSq = Infinity;
+    const pcx = playerBounds.x + playerBounds.width / 2;
+    const pcy = playerBounds.y + playerBounds.height / 2;
+
+    for (const door of this.doors) {
+      if (!door.isPlayerNearby(playerBounds)) {
+        continue;
+      }
+      const dcx = door.x + door.width / 2;
+      const dcy = door.y + door.height / 2;
+      const distSq = (pcx - dcx) ** 2 + (pcy - dcy) ** 2;
+      if (distSq < closestDistSq) {
+        closestDistSq = distSq;
+        closest = door;
+      }
+    }
+
+    return closest;
+  }
+
+  #renderWorld(ctx, stateName) {
+    this.scene.renderBackground(ctx, stateName);
+    renderExits(ctx, this.exits, this.scene.elapsed);
+    renderDoors(
+      ctx,
+      this.doors,
+      this.nearbyDoor ? this.nearbyDoor.id : null,
+      stateName === GAME_STATES.PLAYING,
+      this.nearbyDoor ? this.nearbyDoor.isBlockedByPlayer(this.player.getBounds()) : false
+    );
+    renderPlayer(ctx, this.player);
+    this.scene.renderForeground(ctx);
+  }
+
   #registerStates() {
     const renderStandbyBackdrop = (ctx, stateName) => {
       this.scene.render(ctx, stateName);
@@ -150,9 +233,7 @@ class FresnelPeriscopeGame {
     // 1. MAIN_MENU: gentle standby lighthouse atmosphere behind menu
     this.stateManager.register(GAME_STATES.MAIN_MENU, {
       enter: () => {
-        this.watchSeconds = 0;
-        this.scene.reset();
-        this.player.reset();
+        this.#resetLevelRun();
         if (this.input) {
           this.input.mouse.lastClick = null;
         }
@@ -163,65 +244,68 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.MAIN_MENU),
     });
 
-    // 2. PLAYING: active chamber simulation, player movement, and HUD telemetry
+    // 2. PLAYING: active movement, door interactions, and exit evaluation
     this.stateManager.register(GAME_STATES.PLAYING, {
       enter: (_prevState, payload = {}) => {
         if (payload.restart) {
-          this.watchSeconds = 0;
-          this.scene.reset();
-          this.player.reset();
+          this.#resetLevelRun();
           if (this.input) {
             this.input.mouse.lastClick = null;
           }
         }
+        this.nearbyDoor = this.#findNearbyDoor(this.player.getBounds());
         this.ui.updateWatchTimer(this.watchSeconds);
         this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },
       update: (dt) => {
         this.watchSeconds += dt;
         this.scene.update(dt);
+
+        const preBounds = this.player.getBounds();
+        this.nearbyDoor = this.#findNearbyDoor(preBounds);
+
+        if (this.nearbyDoor && this.input.isKeyPressed(this.nearbyDoor.interactKey)) {
+          if (this.nearbyDoor.toggle(preBounds)) {
+            this.#syncColliders();
+          }
+        }
+
+        for (const door of this.doors) {
+          door.update(dt);
+        }
+
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
+
+        const postBounds = this.player.getBounds();
+        this.nearbyDoor = this.#findNearbyDoor(postBounds);
+
+        this.levelCompletion.evaluate(postBounds, this.exits, this.watchSeconds);
+
         this.ui.updateWatchTimer(this.watchSeconds);
         this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },
-      render: (ctx) => {
-        this.scene.renderBackground(ctx, GAME_STATES.PLAYING);
-        renderPlayer(ctx, this.player);
-        this.scene.renderForeground(ctx);
-      },
+      render: (ctx) => this.#renderWorld(ctx, GAME_STATES.PLAYING),
     });
 
-    // 3. PAUSED: simulation completely halted; frozen scene & player behind modal
+    // 3. PAUSED: simulation, doors, and completion evaluation halted
     this.stateManager.register(GAME_STATES.PAUSED, {
       update: () => {},
-      render: (ctx) => {
-        this.scene.renderBackground(ctx, GAME_STATES.PAUSED);
-        renderPlayer(ctx, this.player);
-        this.scene.renderForeground(ctx);
-      },
+      render: (ctx) => this.#renderWorld(ctx, GAME_STATES.PAUSED),
     });
 
-    // 4. GAME_OVER: simulation halted; frozen scene & player behind failure overlay
+    // 4. GAME_OVER: simulation halted; frozen scene behind failure overlay
     this.stateManager.register(GAME_STATES.GAME_OVER, {
       update: () => {},
-      render: (ctx) => {
-        this.scene.renderBackground(ctx, GAME_STATES.GAME_OVER);
-        renderPlayer(ctx, this.player);
-        this.scene.renderForeground(ctx);
-      },
+      render: (ctx) => this.#renderWorld(ctx, GAME_STATES.GAME_OVER),
     });
 
-    // 5. VICTORY: simulation halted; lit chamber & player behind victory overlay
+    // 5. VICTORY: level complete screen over lit chamber
     this.stateManager.register(GAME_STATES.VICTORY, {
       update: () => {},
-      render: (ctx) => {
-        this.scene.renderBackground(ctx, GAME_STATES.VICTORY);
-        renderPlayer(ctx, this.player);
-        this.scene.renderForeground(ctx);
-      },
+      render: (ctx) => this.#renderWorld(ctx, GAME_STATES.VICTORY),
     });
 
-    // 6. SETTINGS: ambient backdrop continues gently behind settings panel
+    // 6. SETTINGS
     this.stateManager.register(GAME_STATES.SETTINGS, {
       update: (dt) => {
         this.scene.update(dt * 0.4);
@@ -229,7 +313,7 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.SETTINGS),
     });
 
-    // 7. CREDITS: ambient backdrop continues gently behind credits panel
+    // 7. CREDITS
     this.stateManager.register(GAME_STATES.CREDITS, {
       update: (dt) => {
         this.scene.update(dt * 0.4);

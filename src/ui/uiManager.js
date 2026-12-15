@@ -53,6 +53,8 @@ export class UIManager {
     this.hudTimer = document.getElementById('hud-timer');
     this.pausedTimer = document.getElementById('paused-timer');
     this.victoryTimer = document.getElementById('victory-timer');
+    this.victoryLevelName = document.getElementById('victory-level-name');
+    this.victoryMessage = document.getElementById('victory-message');
     this.devInputReadout = document.getElementById('dev-input-readout');
 
     this.musicSlider = document.getElementById('slider-music');
@@ -141,6 +143,15 @@ export class UIManager {
 
     if (typeof meta.watchSeconds === 'number') {
       this.updateWatchTimer(meta.watchSeconds);
+    }
+
+    if (nextState === GAME_STATES.VICTORY) {
+      if (this.victoryLevelName && meta.levelName) {
+        this.victoryLevelName.textContent = meta.levelName;
+      }
+      if (this.victoryMessage && meta.completionMessage) {
+        this.victoryMessage.textContent = meta.completionMessage;
+      }
     }
 
     // Focus primary control on modal/menu screens for immediate Enter/Arrow usage

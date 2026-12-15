@@ -6,6 +6,8 @@
  */
 
 import { TileMap } from './tileMap.js';
+import { Door } from '../entities/door.js';
+import { ExitZone } from '../entities/exit.js';
 
 /**
  * Primary Lighthouse Interior Map (32 x 18 tiles at 40px = 1280 x 720)
@@ -24,6 +26,7 @@ import { TileMap } from './tileMap.js';
 export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
   id: 'lighthouse-ground-deck',
   name: 'DECK 01 // LIGHTHOUSE INTERIOR',
+  completionMessage: 'Upper stairwell reached. Ascent to the next deck awaits.',
   tileSize: 40,
   spawn: {
     col: 4.0,
@@ -60,7 +63,7 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
     { kind: 'pipe_run', col: 24.4, row: 12.1, widthTiles: 5.2, heightTiles: 0.3 },
     { kind: 'gauge_panel', col: 29.75, row: 6.2, widthTiles: 0.4, heightTiles: 0.9 },
     { kind: 'blocked_grate', col: 15.0, row: 14.1, widthTiles: 2.0, heightTiles: 0.8 },
-    { kind: 'stair_sign', col: 26.8, row: 3.35, widthTiles: 2.4, heightTiles: 0.55 },
+    { kind: 'stair_sign', col: 26.8, row: 3.9, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   // Ambient wall sconces & indicator lights
   lights: [
@@ -78,6 +81,60 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
     { col: 8, row: 10, widthTiles: 3, heightPx: 9 },
     { col: 21, row: 7, widthTiles: 3, heightPx: 9 },
   ],
+  // Interactive doors (tile coordinates)
+  doors: [
+    {
+      id: 'door-west-corridor',
+      col: 8,
+      row: 10,
+      widthTiles: 1,
+      heightTiles: 2,
+      orientation: 'vertical',
+      isOpen: false,
+      label: 'West Corridor Bulkhead',
+    },
+    {
+      id: 'door-study',
+      col: 15,
+      row: 4,
+      widthTiles: 2,
+      heightTiles: 1,
+      orientation: 'horizontal',
+      isOpen: false,
+      label: "Watchman's Study Door",
+    },
+    {
+      id: 'door-east-corridor',
+      col: 21,
+      row: 7,
+      widthTiles: 1,
+      heightTiles: 2,
+      orientation: 'vertical',
+      isOpen: true,
+      label: 'East Stairwell Bulkhead',
+    },
+  ],
+  // Rectangular exit zones (tile coordinates)
+  exits: [
+    {
+      id: 'exit-storage-hatch',
+      col: 2.5,
+      row: 2,
+      widthTiles: 2,
+      heightTiles: 1,
+      active: false,
+      label: 'Sealed Auxiliary Hatch',
+    },
+    {
+      id: 'exit-upper-stairwell',
+      col: 26,
+      row: 1,
+      widthTiles: 4,
+      heightTiles: 2,
+      active: true,
+      label: 'Upper Deck Stairwell',
+    },
+  ],
 });
 
 /**
@@ -90,17 +147,45 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     tileSize: mapData.tileSize,
   });
 
+  const size = tileMap.tileSize;
   const spawn = {
-    x: tileMap.originX + mapData.spawn.col * tileMap.tileSize,
-    y: tileMap.originY + mapData.spawn.row * tileMap.tileSize,
+    x: tileMap.originX + mapData.spawn.col * size,
+    y: tileMap.originY + mapData.spawn.row * size,
   };
+
+  const doors = (mapData.doors ?? []).map(
+    (d) =>
+      new Door({
+        ...d,
+        x: tileMap.originX + d.col * size,
+        y: tileMap.originY + d.row * size,
+        width: d.widthTiles * size,
+        height: d.heightTiles * size,
+      })
+  );
+
+  const exits = (mapData.exits ?? []).map(
+    (e) =>
+      new ExitZone({
+        id: e.id,
+        x: tileMap.originX + e.col * size,
+        y: tileMap.originY + e.row * size,
+        width: e.widthTiles * size,
+        height: e.heightTiles * size,
+        active: e.active,
+        label: e.label,
+      })
+  );
 
   return {
     id: mapData.id,
     name: mapData.name,
+    completionMessage: mapData.completionMessage ?? '',
     tileMap,
     spawn,
     colliders: tileMap.extractColliders(),
+    doors,
+    exits,
     decorations: mapData.decorations ?? [],
     lights: mapData.lights ?? [],
     foregroundLintels: mapData.foregroundLintels ?? [],

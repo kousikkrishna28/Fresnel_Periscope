@@ -138,7 +138,7 @@
         </div>
       </section>
 
-      <!-- 5. VICTORY -->
+      <!-- 5. VICTORY / LEVEL COMPLETE -->
       <section
         id="screen-victory"
         class="menu-screen modal-backdrop"
@@ -147,15 +147,20 @@
         hidden
       >
         <div class="panel-card panel-card--victory">
-          <p class="station-tag station-tag--cyan">BEACON SUSTAINED</p>
-          <h2 id="victory-title" class="panel-title panel-title--gold">VICTORY</h2>
-          <p class="panel-subtitle">
+          <p id="victory-level-name" class="station-tag station-tag--cyan">
+            DECK 01 // LIGHTHOUSE INTERIOR
+          </p>
+          <h2 id="victory-title" class="panel-title panel-title--gold">LEVEL COMPLETE</h2>
+          <p id="victory-message" class="panel-subtitle">
+            Upper stairwell reached. Ascent to the next deck awaits.
+          </p>
+          <p class="panel-meta">
             Watch Time: <span id="victory-timer">00:00</span>
           </p>
 
-          <nav class="menu-actions" aria-label="Victory Menu">
+          <nav class="menu-actions" aria-label="Level Completion Menu">
             <button id="btn-continue" class="menu-btn menu-btn--primary" type="button">
-              CONTINUE
+              CONTINUE (NEXT DECK)
             </button>
             <button id="btn-victory-menu" class="menu-btn" type="button">
               MAIN MENU
