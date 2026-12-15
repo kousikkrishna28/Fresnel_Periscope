@@ -1,9 +1,8 @@
 /**
- * Fresnel Periscope (G0727) — Phase 10 Entry Point
+ * Fresnel Periscope (G0727) — Phase 11 Entry Point
  *
- * Integrates interactive Doors, ExitZones, and LevelCompletionManager with the
- * existing Viewport, GameLoop, StateManager, InputManager, CollisionSystem,
- * TileMap, Player, and LighthouseScene.
+ * Integrates Prism Stalk objects with Doors, ExitZones, LevelCompletionManager,
+ * InputManager, CollisionSystem, TileMap, Player, and LighthouseScene.
  */
 
 import { Viewport, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './core/viewport.js';
@@ -16,7 +15,7 @@ import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
-import { renderDoors, renderExits } from './render/entityRenderer.js';
+import { renderDoors, renderExits, renderPrisms } from './render/entityRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -32,7 +31,10 @@ class FresnelPeriscopeGame {
     this.gameMap = createGameMap(LIGHTHOUSE_INTERIOR_MAP);
     this.doors = this.gameMap.doors;
     this.exits = this.gameMap.exits;
+    this.prisms = this.gameMap.prisms;
     this.nearbyDoor = null;
+    this.nearbyPrism = null;
+    this.selectedPrism = null;
 
     this.scene = new LighthouseScene();
     this.scene.setMap(this.gameMap);
@@ -163,13 +165,21 @@ class FresnelPeriscopeGame {
     this.watchSeconds = 0;
     this.scene.reset();
     this.player.reset();
+
     for (const door of this.doors) {
       door.reset();
     }
     for (const exit of this.exits) {
       exit.reset();
     }
+    for (const prism of this.prisms) {
+      prism.reset();
+    }
+
     this.nearbyDoor = null;
+    this.nearbyPrism = null;
+    this.selectedPrism = null;
+
     this.levelCompletion.reset({
       levelId: this.gameMap.id,
       levelName: this.gameMap.name,
@@ -189,26 +199,70 @@ class FresnelPeriscopeGame {
     this.collisionSystem.setSolids([...this.gameMap.colliders, ...activeDoorColliders]);
   }
 
-  #findNearbyDoor(playerBounds) {
-    let closest = null;
-    let closestDistSq = Infinity;
+  /**
+   * Resolve the single closest nearby interactable (Door or Prism) so a single E
+   * press never triggers multiple overlapping interactions.
+   * @param {{ x: number, y: number, width: number, height: number }} playerBounds
+   */
+  #updateNearbyInteractables(playerBounds) {
     const pcx = playerBounds.x + playerBounds.width / 2;
     const pcy = playerBounds.y + playerBounds.height / 2;
 
+    let closestDoor = null;
+    let closestDoorDistSq = Infinity;
     for (const door of this.doors) {
       if (!door.isPlayerNearby(playerBounds)) {
         continue;
       }
-      const dcx = door.x + door.width / 2;
-      const dcy = door.y + door.height / 2;
-      const distSq = (pcx - dcx) ** 2 + (pcy - dcy) ** 2;
-      if (distSq < closestDistSq) {
-        closestDistSq = distSq;
-        closest = door;
+      const distSq = (pcx - (door.x + door.width / 2)) ** 2 + (pcy - (door.y + door.height / 2)) ** 2;
+      if (distSq < closestDoorDistSq) {
+        closestDoorDistSq = distSq;
+        closestDoor = door;
       }
     }
 
-    return closest;
+    let closestPrism = null;
+    let closestPrismDistSq = Infinity;
+    for (const prism of this.prisms) {
+      if (!prism.isPlayerNearby(playerBounds)) {
+        continue;
+      }
+      const distSq = (pcx - prism.x) ** 2 + (pcy - prism.y) ** 2;
+      if (distSq < closestPrismDistSq) {
+        closestPrismDistSq = distSq;
+        closestPrism = prism;
+      }
+    }
+
+    if (closestDoor && closestPrism) {
+      if (closestDoorDistSq <= closestPrismDistSq) {
+        this.nearbyDoor = closestDoor;
+        this.nearbyPrism = null;
+      } else {
+        this.nearbyDoor = null;
+        this.nearbyPrism = closestPrism;
+      }
+    } else {
+      this.nearbyDoor = closestDoor;
+      this.nearbyPrism = closestPrism;
+    }
+  }
+
+  #interactWithPrism(prism) {
+    if (!prism.active) {
+      return;
+    }
+
+    if (prism.selected) {
+      prism.setSelected(false);
+      this.selectedPrism = null;
+      return;
+    }
+
+    for (const item of this.prisms) {
+      item.setSelected(item.id === prism.id);
+    }
+    this.selectedPrism = prism;
   }
 
   #renderWorld(ctx, stateName) {
@@ -220,6 +274,12 @@ class FresnelPeriscopeGame {
       this.nearbyDoor ? this.nearbyDoor.id : null,
       stateName === GAME_STATES.PLAYING,
       this.nearbyDoor ? this.nearbyDoor.isBlockedByPlayer(this.player.getBounds()) : false
+    );
+    renderPrisms(
+      ctx,
+      this.prisms,
+      this.nearbyPrism ? this.nearbyPrism.id : null,
+      stateName === GAME_STATES.PLAYING
     );
     renderPlayer(ctx, this.player);
     this.scene.renderForeground(ctx);
@@ -244,7 +304,7 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.MAIN_MENU),
     });
 
-    // 2. PLAYING: active movement, door interactions, and exit evaluation
+    // 2. PLAYING: active movement, door/prism interactions, and exit evaluation
     this.stateManager.register(GAME_STATES.PLAYING, {
       enter: (_prevState, payload = {}) => {
         if (payload.restart) {
@@ -253,41 +313,55 @@ class FresnelPeriscopeGame {
             this.input.mouse.lastClick = null;
           }
         }
-        this.nearbyDoor = this.#findNearbyDoor(this.player.getBounds());
+        this.#updateNearbyInteractables(this.player.getBounds());
         this.ui.updateWatchTimer(this.watchSeconds);
-        this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
+        this.ui.updateDevInput(
+          this.input?.getSnapshot(),
+          this.player.getSnapshot(),
+          this.selectedPrism?.getSnapshot() ?? null
+        );
       },
       update: (dt) => {
         this.watchSeconds += dt;
         this.scene.update(dt);
 
         const preBounds = this.player.getBounds();
-        this.nearbyDoor = this.#findNearbyDoor(preBounds);
+        this.#updateNearbyInteractables(preBounds);
 
+        // Single interaction per E key press (never fires on repeat or both door & prism)
         if (this.nearbyDoor && this.input.isKeyPressed(this.nearbyDoor.interactKey)) {
           if (this.nearbyDoor.toggle(preBounds)) {
             this.#syncColliders();
           }
+        } else if (this.nearbyPrism && this.input.isKeyPressed(this.nearbyPrism.interactKey)) {
+          this.#interactWithPrism(this.nearbyPrism);
         }
 
         for (const door of this.doors) {
           door.update(dt);
         }
+        for (const prism of this.prisms) {
+          prism.update(dt);
+        }
 
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
 
         const postBounds = this.player.getBounds();
-        this.nearbyDoor = this.#findNearbyDoor(postBounds);
+        this.#updateNearbyInteractables(postBounds);
 
         this.levelCompletion.evaluate(postBounds, this.exits, this.watchSeconds);
 
         this.ui.updateWatchTimer(this.watchSeconds);
-        this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
+        this.ui.updateDevInput(
+          this.input?.getSnapshot(),
+          this.player.getSnapshot(),
+          this.selectedPrism?.getSnapshot() ?? null
+        );
       },
       render: (ctx) => this.#renderWorld(ctx, GAME_STATES.PLAYING),
     });
 
-    // 3. PAUSED: simulation, doors, and completion evaluation halted
+    // 3. PAUSED: simulation, doors, prisms, and completion evaluation halted
     this.stateManager.register(GAME_STATES.PAUSED, {
       update: () => {},
       render: (ctx) => this.#renderWorld(ctx, GAME_STATES.PAUSED),

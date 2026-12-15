@@ -8,6 +8,7 @@
 import { TileMap } from './tileMap.js';
 import { Door } from '../entities/door.js';
 import { ExitZone } from '../entities/exit.js';
+import { Prism } from '../entities/prism.js';
 
 /**
  * Primary Lighthouse Interior Map (32 x 18 tiles at 40px = 1280 x 720)
@@ -135,6 +136,49 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
       label: 'Upper Deck Stairwell',
     },
   ],
+  // Optical Fresnel prism stalks (tile coordinates; 0, 90, 180, 270 degrees)
+  prisms: [
+    {
+      id: 'prism-entrance',
+      col: 5.5,
+      row: 8.5,
+      orientation: 0,
+      active: true,
+      label: 'Entrance Relay Prism',
+    },
+    {
+      id: 'prism-central-north',
+      col: 15.5,
+      row: 7.5,
+      orientation: 90,
+      active: true,
+      label: 'Central North Prism',
+    },
+    {
+      id: 'prism-central-south',
+      col: 15.5,
+      row: 11.5,
+      orientation: 270,
+      active: true,
+      label: 'Central South Prism',
+    },
+    {
+      id: 'prism-study-dormant',
+      col: 18.5,
+      row: 2.5,
+      orientation: 180,
+      active: false,
+      label: 'Dormant Study Prism',
+    },
+    {
+      id: 'prism-east-wing',
+      col: 26.5,
+      row: 7.5,
+      orientation: 0,
+      active: true,
+      label: 'Stairwell Approach Prism',
+    },
+  ],
 });
 
 /**
@@ -167,13 +211,20 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
   const exits = (mapData.exits ?? []).map(
     (e) =>
       new ExitZone({
-        id: e.id,
+        ...e,
         x: tileMap.originX + e.col * size,
         y: tileMap.originY + e.row * size,
         width: e.widthTiles * size,
         height: e.heightTiles * size,
-        active: e.active,
-        label: e.label,
+      })
+  );
+
+  const prisms = (mapData.prisms ?? []).map(
+    (p) =>
+      new Prism({
+        ...p,
+        x: tileMap.originX + p.col * size,
+        y: tileMap.originY + p.row * size,
       })
   );
 
@@ -186,6 +237,7 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     colliders: tileMap.extractColliders(),
     doors,
     exits,
+    prisms,
     decorations: mapData.decorations ?? [],
     lights: mapData.lights ?? [],
     foregroundLintels: mapData.foregroundLintels ?? [],

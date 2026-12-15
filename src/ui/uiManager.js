@@ -185,11 +185,12 @@ export class UIManager {
   }
 
   /**
-   * Update temporary dev-only input and player telemetry in PLAYING HUD.
+   * Update temporary dev-only input, player, and selected prism telemetry in PLAYING HUD.
    * @param {{ heldKeys: string[], mouse: { x: number, y: number, lastClick: { x: number, y: number } | null } }} snapshot
    * @param {{ x: number, y: number, animState: string }} [playerSnapshot]
+   * @param {{ id: string, orientation: number } | null} [selectedPrism]
    */
-  updateDevInput(snapshot, playerSnapshot) {
+  updateDevInput(snapshot, playerSnapshot, selectedPrism = null) {
     if (!this.devInputReadout || !snapshot) {
       return;
     }
@@ -203,7 +204,10 @@ export class UIManager {
     const posInfo = playerSnapshot
       ? ` | POS: ${Math.round(playerSnapshot.x)}, ${Math.round(playerSnapshot.y)} (${playerSnapshot.animState})`
       : '';
-    this.devInputReadout.textContent = `KEYS: ${keysText}${posInfo} | MOUSE: ${mx}, ${my}${clickInfo}`;
+    const prismInfo = selectedPrism
+      ? ` | PRISM: ${selectedPrism.id} (${selectedPrism.orientation}°)`
+      : '';
+    this.devInputReadout.textContent = `KEYS: ${keysText}${posInfo}${prismInfo} | MOUSE: ${mx}, ${my}${clickInfo}`;
   }
 
   /**

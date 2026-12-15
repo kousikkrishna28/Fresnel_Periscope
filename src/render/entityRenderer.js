@@ -186,7 +186,7 @@ export function renderDoors(ctx, doors, nearbyDoorId, showPrompts, blockedByPlay
   }
 }
 
-function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
+export function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
   if (w <= 1 || h <= 1) {
     return;
   }
@@ -202,4 +202,171 @@ function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
   ctx.strokeStyle = highlighted ? PALETTE.gold : PALETTE.fog;
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+/**
+ * Render all Prism Stalk objects, orientation heads, selection highlights,
+ * and nearby interaction prompts.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('../entities/prism.js').Prism[]} prisms
+ * @param {string | null} nearbyPrismId
+ * @param {boolean} showPrompts
+ */
+export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
+  for (const prism of prisms) {
+    const { x, y, width, height, orientation, active, selected, pulseTime } = prism;
+    const isNearby = prism.id === nearbyPrismId;
+    const pulse = 0.65 + 0.35 * Math.sin(pulseTime * 4.2);
+
+    const baseHalfW = Math.max(10, Math.round(width * 0.44));
+    const headY = y - Math.round(height * 0.14);
+    const baseY = y + Math.round(height * 0.36);
+
+    ctx.save();
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(7, 17, 31, 0.6)';
+    ctx.beginPath();
+    ctx.ellipse(x, baseY + 5, baseHalfW + 3, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Selected orbital ring at pedestal base
+    if (selected) {
+      ctx.strokeStyle = `rgba(54, 214, 231, ${(0.55 + pulse * 0.4).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, baseY + 4, baseHalfW + 8, 7.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(245, 199, 106, ${(0.45 + pulse * 0.35).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, baseY + 4, baseHalfW + 12, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isNearby && active) {
+      // Subtle proximity indicator ring
+      ctx.strokeStyle = 'rgba(245, 199, 106, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, baseY + 4, baseHalfW + 6, 6.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Stepped iron & brass pedestal base
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(x - baseHalfW, baseY - 4, baseHalfW * 2, 10);
+    ctx.fillStyle = PALETTE.deepBlue;
+    ctx.fillRect(x - baseHalfW + 2, baseY - 3, baseHalfW * 2 - 4, 7);
+    ctx.fillStyle = selected ? PALETTE.cyan : PALETTE.fog;
+    ctx.fillRect(x - baseHalfW + 1, baseY - 4, baseHalfW * 2 - 2, 1.5);
+
+    // Pedestal brass rivets
+    ctx.fillStyle = active ? PALETTE.gold : PALETTE.fog;
+    ctx.fillRect(x - baseHalfW + 3, baseY, 2, 2);
+    ctx.fillRect(x + baseHalfW - 5, baseY, 2, 2);
+
+    // Supporting optical stalk column
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(x - 4, headY + 4, 8, baseY - headY - 7);
+    ctx.fillStyle = PALETTE.deepBlueLight;
+    ctx.fillRect(x - 2, headY + 4, 4, baseY - headY - 7);
+
+    // Brass stalk mounting collar
+    ctx.fillStyle = active ? PALETTE.gold : PALETTE.fog;
+    ctx.fillRect(x - 6, headY + 6, 12, 3);
+
+    // Subtle radial glow behind active or selected prism head
+    if (active) {
+      const glowRadius = selected ? 26 : 18;
+      const glowAlpha = selected ? 0.32 * pulse + 0.14 : 0.16;
+      const headGlow = ctx.createRadialGradient(x, headY, 2, x, headY, glowRadius);
+      headGlow.addColorStop(
+        0,
+        selected
+          ? `rgba(54, 214, 231, ${glowAlpha.toFixed(3)})`
+          : `rgba(245, 199, 106, ${glowAlpha.toFixed(3)})`
+      );
+      headGlow.addColorStop(1, 'rgba(7, 17, 31, 0)');
+      ctx.fillStyle = headGlow;
+      ctx.beginPath();
+      ctx.arc(x, headY, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rotated Prism Head & Orientation Indicator (0°=Right, 90°=Down, 180°=Left, 270°=Up)
+    ctx.save();
+    ctx.translate(x, headY);
+    ctx.rotate((orientation * Math.PI) / 180);
+
+    // Outer optical housing diamond/wedge pointing along orientation (+X in local frame)
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.beginPath();
+    ctx.moveTo(-10, -10);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(-10, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner prism glass facet
+    ctx.fillStyle = !active
+      ? PALETTE.deepBlue
+      : selected
+        ? PALETTE.cyan
+        : '#236B8E';
+    ctx.beginPath();
+    ctx.moveTo(-8, -8);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-8, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Facet outline highlight
+    ctx.strokeStyle = !active ? PALETTE.fog : selected ? '#BFF6FF' : PALETTE.cyan;
+    ctx.lineWidth = selected ? 1.8 : 1.2;
+    ctx.stroke();
+
+    // Gold brass spine & directional pointer tip indicating orientation clearly
+    ctx.fillStyle = active ? PALETTE.gold : PALETTE.fog;
+    ctx.fillRect(-9, -7, 3, 14);
+    ctx.beginPath();
+    ctx.moveTo(8, -3.5);
+    ctx.lineTo(15, 0);
+    ctx.lineTo(8, 3.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Floating nearby interaction prompt
+    if (isNearby && showPrompts) {
+      let promptText = selected
+        ? `[E] DESELECT (${orientation}°)`
+        : `[E] SELECT (${orientation}°)`;
+      let borderColor = selected ? PALETTE.cyan : PALETTE.gold;
+
+      if (!active) {
+        promptText = `INACTIVE (${orientation}°)`;
+        borderColor = PALETTE.fog;
+      }
+
+      const pillW = Math.max(108, promptText.length * 7.4 + 16);
+      const pillH = 21;
+      const px = Math.min(Math.max(x - pillW / 2, 12), LOGICAL_WIDTH - pillW - 12);
+      const py = Math.max(12, headY - 34);
+
+      ctx.fillStyle = 'rgba(7, 17, 31, 0.92)';
+      ctx.fillRect(px, py, pillW, pillH);
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(px + 0.5, py + 0.5, pillW - 1, pillH - 1);
+
+      ctx.fillStyle = borderColor;
+      ctx.font = 'bold 10.5px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(promptText, px + pillW / 2, py + pillH / 2 + 0.5);
+    }
+
+    ctx.restore();
+  }
 }
