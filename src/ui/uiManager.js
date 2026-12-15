@@ -53,6 +53,7 @@ export class UIManager {
     this.hudTimer = document.getElementById('hud-timer');
     this.pausedTimer = document.getElementById('paused-timer');
     this.victoryTimer = document.getElementById('victory-timer');
+    this.devInputReadout = document.getElementById('dev-input-readout');
 
     this.musicSlider = document.getElementById('slider-music');
     this.musicValue = document.getElementById('value-music');
@@ -170,6 +171,24 @@ export class UIManager {
     if (this.victoryTimer) {
       this.victoryTimer.textContent = formatted;
     }
+  }
+
+  /**
+   * Update temporary dev-only input telemetry in PLAYING HUD.
+   * @param {{ heldKeys: string[], mouse: { x: number, y: number, clicked: boolean } }} snapshot
+   */
+  updateDevInput(snapshot) {
+    if (!this.devInputReadout || !snapshot) {
+      return;
+    }
+
+    const keysText = snapshot.heldKeys.length > 0 ? snapshot.heldKeys.join('+') : '—';
+    const mx = Math.round(snapshot.mouse.x);
+    const my = Math.round(snapshot.mouse.y);
+    const clickInfo = snapshot.mouse.lastClick
+      ? ` | CLICK: ${Math.round(snapshot.mouse.lastClick.x)}, ${Math.round(snapshot.mouse.lastClick.y)}`
+      : '';
+    this.devInputReadout.textContent = `KEYS: ${keysText} | MOUSE: ${mx}, ${my}${clickInfo}`;
   }
 
   /**

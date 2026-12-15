@@ -97,8 +97,10 @@ export class Viewport {
    */
   screenToLogical(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    const y = ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+    const safeW = rect.width || 1;
+    const safeH = rect.height || 1;
+    const x = ((clientX - rect.left) / safeW) * LOGICAL_WIDTH;
+    const y = ((clientY - rect.top) / safeH) * LOGICAL_HEIGHT;
     return { x, y };
   }
 

@@ -393,6 +393,15 @@ body {
   color: var(--text-muted);
 }
 
+.dev-input-readout {
+  padding: 0 0.45rem;
+  border-left: 1px solid rgba(169, 186, 200, 0.24);
+  border-right: 1px solid rgba(169, 186, 200, 0.24);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+}
+
 .dev-btn {
   min-height: 2rem;
   padding: 0.3rem 0.65rem;

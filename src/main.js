@@ -1,15 +1,14 @@
 /**
- * Fresnel Periscope (G0727) — Phase 05 Entry Point
+ * Fresnel Periscope (G0727) — Phase 06 Entry Point
  *
- * Reuses the single #game-canvas, Viewport, GameLoop, and LighthouseScene.
- * Coordinates all seven states through the centralized StateManager:
- * MAIN_MENU, PLAYING, PAUSED, GAME_OVER, VICTORY, SETTINGS, CREDITS.
+ * Reuses the single #game-canvas, Viewport, GameLoop, StateManager,
+ * and LighthouseScene, and integrates the unified InputManager.
  */
 
 import { Viewport } from './core/viewport.js';
 import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
-import { InputController } from './core/input.js';
+import { InputManager } from './core/inputManager.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { UIManager } from './ui/uiManager.js';
 
@@ -20,6 +19,7 @@ class FresnelPeriscopeGame {
 
     this.ctx = null;
     this.viewport = null;
+    this.input = null;
     this.loop = null;
     this.scene = new LighthouseScene();
 
@@ -28,6 +28,8 @@ class FresnelPeriscopeGame {
 
     this.stateManager = new StateManager({
       onStateChange: (nextState) => {
+        // Clear held keys on state transition to prevent stuck inputs across menus/pause
+        this.input?.clearHeldInputs();
         this.ui?.showState(nextState, { watchSeconds: this.watchSeconds });
       },
     });
@@ -47,20 +49,11 @@ class FresnelPeriscopeGame {
       onDevVictory: () => this.stateManager.transition(GAME_STATES.VICTORY),
     });
 
-    this.input = new InputController({
-      getState: () => this.stateManager.getState(),
-      onPauseToggle: () => this.#togglePause(),
-      onBackToMenu: () => this.stateManager.transition(GAME_STATES.MAIN_MENU),
-      onDevGameOver: () => this.stateManager.transition(GAME_STATES.GAME_OVER),
-      onDevVictory: () => this.stateManager.transition(GAME_STATES.VICTORY),
-      getFocusableControls: () => this.ui.getFocusableControls(),
-    });
-
     this.handleUnload = () => this.destroy();
   }
 
   /**
-   * Initialize canvas viewport, UI, input, state machine, and single game loop.
+   * Initialize canvas viewport, UI, input manager, state machine, and single game loop.
    * @returns {boolean}
    */
   init() {
@@ -83,12 +76,26 @@ class FresnelPeriscopeGame {
     this.viewport = new Viewport(this.canvas, this.container, { maxDpr: 2 });
     this.viewport.init();
 
+    this.input = new InputManager({
+      canvas: this.canvas,
+      viewport: this.viewport,
+      getState: () => this.stateManager.getState(),
+      onPauseToggle: () => this.#togglePause(),
+      onBackToMenu: () => this.stateManager.transition(GAME_STATES.MAIN_MENU),
+      onDevGameOver: () => this.stateManager.transition(GAME_STATES.GAME_OVER),
+      onDevVictory: () => this.stateManager.transition(GAME_STATES.VICTORY),
+      getFocusableControls: () => this.ui.getFocusableControls(),
+    });
+
     this.#registerStates();
     this.ui.init();
     this.input.init();
 
     this.loop = new GameLoop({
-      onUpdate: (dt) => this.stateManager.update(dt),
+      onUpdate: (dt) => {
+        this.stateManager.update(dt);
+        this.input.endFrame();
+      },
       onRender: () => this.#renderFrame(),
       maxDeltaSeconds: 0.05,
     });
@@ -103,7 +110,7 @@ class FresnelPeriscopeGame {
   }
 
   /**
-   * Cleanly tear down loop, viewport, input, UI, and state manager.
+   * Cleanly tear down loop, viewport, input manager, UI, and state manager.
    */
   destroy() {
     if (!this.isInitialized) {
@@ -112,7 +119,7 @@ class FresnelPeriscopeGame {
 
     this.loop?.stop();
     this.viewport?.destroy();
-    this.input.destroy();
+    this.input?.destroy();
     this.ui.destroy();
     this.stateManager.destroy();
 
@@ -130,6 +137,9 @@ class FresnelPeriscopeGame {
       enter: () => {
         this.watchSeconds = 0;
         this.scene.reset();
+        if (this.input) {
+          this.input.mouse.lastClick = null;
+        }
       },
       update: (dt) => {
         this.scene.update(dt * 0.65);
@@ -137,28 +147,31 @@ class FresnelPeriscopeGame {
       render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.MAIN_MENU),
     });
 
-    // 2. PLAYING: active chamber simulation & elapsed watch timer
+    // 2. PLAYING: active chamber simulation & input telemetry update (no movement yet)
     this.stateManager.register(GAME_STATES.PLAYING, {
       enter: (_prevState, payload = {}) => {
         if (payload.restart) {
           this.watchSeconds = 0;
           this.scene.reset();
+          if (this.input) {
+            this.input.mouse.lastClick = null;
+          }
         }
         this.ui.updateWatchTimer(this.watchSeconds);
+        this.ui.updateDevInput(this.input?.getSnapshot());
       },
       update: (dt) => {
         this.watchSeconds += dt;
         this.scene.update(dt);
         this.ui.updateWatchTimer(this.watchSeconds);
+        this.ui.updateDevInput(this.input?.getSnapshot());
       },
       render: (ctx) => this.scene.render(ctx, GAME_STATES.PLAYING),
     });
 
     // 3. PAUSED: simulation completely halted; frozen frame rendered behind modal
     this.stateManager.register(GAME_STATES.PAUSED, {
-      update: () => {
-        // Simulation must stop while paused
-      },
+      update: () => {},
       render: (ctx) => this.scene.render(ctx, GAME_STATES.PAUSED),
     });
 
