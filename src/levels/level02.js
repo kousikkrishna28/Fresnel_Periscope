@@ -1,19 +1,21 @@
 /**
  * Level 2 – First Prism
- * Introduces one rotatable prism, one light source, and one beacon receiver.
+ * Teaches approaching, selecting, and rotating a Fresnel prism with E to power
+ * a beacon receiver and unseal the level exit.
  */
 export const LEVEL_02 = Object.freeze({
   id: 'level-02',
   levelNumber: 2,
   name: 'FIRST PRISM',
-  description: 'Rotate the Fresnel prism to redirect the beam into the Southern Receiver.',
+  description: 'Approach the central Fresnel prism and rotate it with E to direct the beam onto the receiver.',
   completionMessage: 'First optical relay restored. Ascending to the Reflection Chamber.',
+  tutorialHint: 'Tip: Walk to the center prism, press E to select it, then press E again to rotate 90°',
   tileSize: 40,
   spawn: { col: 4.0, row: 12.5 },
   timer: { mode: 'countup', durationSeconds: 0 },
   objectives: {
-    default: 'Rotate the center prism to power the Southern Receiver',
-    solved: 'Receiver energized — Enter the Upper East Stairwell',
+    default: 'Select and rotate the prism [E] to energize the Southern Receiver',
+    solved: 'Receiver energized — Enter the unsealed Upper East Stairwell',
   },
   layout: [
     '################################',
@@ -36,13 +38,19 @@ export const LEVEL_02 = Object.freeze({
     '################################',
   ],
   decorations: [
+    { kind: 'sea_lock_door', col: 0.15, row: 11.2, widthTiles: 0.75, heightTiles: 2.2 },
     { kind: 'storm_window', col: 13.0, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 16.4, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'pipe_run', col: 24.4, row: 11.8, widthTiles: 5.0, heightTiles: 0.3 },
+    { kind: 'gauge_panel', col: 20.6, row: 9.8, widthTiles: 0.38, heightTiles: 0.85 },
     { kind: 'stair_sign', col: 26.3, row: 4.1, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   lights: [
-    { col: 3.0, row: 8.5, color: 'gold', radius: 170 },
-    { col: 15.5, row: 9.0, color: 'cyan', radius: 180 },
-    { col: 27.5, row: 3.5, color: 'gold', radius: 180 },
+    { col: 4.0, row: 12.5, color: 'gold', radius: 175 },
+    { col: 3.0, row: 8.5, color: 'gold', radius: 165 },
+    { col: 15.5, row: 8.5, color: 'cyan', radius: 185 },
+    { col: 15.5, row: 14.5, color: 'cyan', radius: 125 },
+    { col: 27.5, row: 3.0, color: 'gold', radius: 185 },
   ],
   foregroundLintels: [{ col: 20, row: 7, widthTiles: 3, heightPx: 9 }],
   doors: [

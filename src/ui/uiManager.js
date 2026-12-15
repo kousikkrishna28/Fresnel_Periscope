@@ -34,6 +34,7 @@ export class UIManager {
    *   onContinueVictory: () => void,
    *   onDevGameOver: () => void,
    *   onDevVictory: () => void,
+   *   onSettingsChange?: (settings: { musicVolume: number, sfxVolume: number }) => void,
    * }} actions
    */
   constructor(actions) {
@@ -102,6 +103,7 @@ export class UIManager {
         if (this.musicValue) {
           this.musicValue.textContent = `${this.settings.musicVolume}%`;
         }
+        this.actions.onSettingsChange?.({ ...this.settings });
       };
       this.musicSlider.addEventListener('input', onMusicInput);
       this.bindings.push([this.musicSlider, 'input', onMusicInput]);
@@ -113,6 +115,7 @@ export class UIManager {
         if (this.sfxValue) {
           this.sfxValue.textContent = `${this.settings.sfxVolume}%`;
         }
+        this.actions.onSettingsChange?.({ ...this.settings });
       };
       this.sfxSlider.addEventListener('input', onSfxInput);
       this.bindings.push([this.sfxSlider, 'input', onSfxInput]);

@@ -431,6 +431,7 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     name: mapData.name,
     description: mapData.description ?? '',
     completionMessage: mapData.completionMessage ?? '',
+    tutorialHint: mapData.tutorialHint ?? null,
     objectives: mapData.objectives ?? null,
     timerConfig: mapData.timer ?? { mode: 'countup', durationSeconds: 0 },
     tileMap,

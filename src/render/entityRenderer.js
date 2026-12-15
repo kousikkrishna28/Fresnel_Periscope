@@ -266,6 +266,19 @@ export function renderReceivers(ctx, receivers) {
       ctx.fill();
     }
 
+    // Compact receiver state label below housing
+    const tagText = active ? 'ACTIVE' : 'UNLIT';
+    ctx.fillStyle = 'rgba(7, 17, 31, 0.84)';
+    ctx.fillRect(-21, halfH + 4, 42, 13);
+    ctx.strokeStyle = active ? activeColor : 'rgba(169, 186, 200, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-20.5, halfH + 4.5, 41, 12);
+    ctx.fillStyle = active ? activeColor : PALETTE.fog;
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, 0, halfH + 11);
+
     ctx.restore();
   }
 }

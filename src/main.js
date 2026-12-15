@@ -17,6 +17,7 @@ import { SeaFogSystem } from './systems/seaFogSystem.js';
 import { GameTimer } from './systems/gameTimer.js';
 import { LevelManager } from './systems/levelManager.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
+import { SoundSystem } from './systems/soundSystem.js';
 import { CAMPAIGN_LEVELS } from './levels/index.js';
 import { Player } from './entities/player.js';
 import { Shadow } from './entities/shadow.js';
@@ -85,6 +86,7 @@ class FresnelPeriscopeGame {
 
     this.hud = new HUD();
     this.notifications = new NotificationSystem({ maxVisible: 3 });
+    this.sound = new SoundSystem();
     this.gameTimer = new GameTimer({
       onExpire: () => {
         if (this.stateManager.getState() === GAME_STATES.PLAYING) {
@@ -98,6 +100,7 @@ class FresnelPeriscopeGame {
         if (this.isResetting) {
           return;
         }
+        this.sound.playReceiverActivated();
         this.notifications.notify({
           text: `Circuit aligned: ${group.label}`,
           type: NOTIFICATION_TYPES.PUZZLE,
@@ -132,6 +135,7 @@ class FresnelPeriscopeGame {
 
     this.levelCompletion = new LevelCompletionManager({
       onComplete: () => {
+        this.sound.playLevelComplete();
         this.levelManager.completeCurrentLevel();
         this.stateManager.transition(GAME_STATES.VICTORY);
       },
@@ -189,6 +193,7 @@ class FresnelPeriscopeGame {
         this.levelManager.completeCurrentLevel();
         this.stateManager.transition(GAME_STATES.VICTORY);
       },
+      onSettingsChange: (settings) => this.sound.setVolumes(settings),
     });
 
     this.handleUnload = () => this.destroy();
@@ -267,6 +272,7 @@ class FresnelPeriscopeGame {
     this.viewport?.destroy();
     this.input?.destroy();
     this.ui.destroy();
+    this.sound.destroy();
     this.stateManager.destroy();
 
     window.removeEventListener('pagehide', this.handleUnload);
@@ -572,11 +578,13 @@ class FresnelPeriscopeGame {
         item.setSelected(item.id === prism.id);
       }
       this.selectedPrism = prism;
+      this.sound.playPrismSelect();
       return;
     }
 
     if (prism.canRotate(playerBounds)) {
       if (prism.rotateClockwise()) {
+        this.sound.playPrismRotate();
         this.lightBeamSystem.markDirty();
       }
     }
@@ -674,6 +682,16 @@ class FresnelPeriscopeGame {
             duration: 2.8,
             dedupeKey: 'level-banner',
           });
+          if (this.gameMap.tutorialHint) {
+            this.notifications.notify({
+              text: this.gameMap.tutorialHint,
+              type: NOTIFICATION_TYPES.OBJECTIVE,
+              tone: 'gold',
+              priority: NOTIFICATION_PRIORITIES.NORMAL,
+              duration: 5.5,
+              dedupeKey: 'tutorial-hint',
+            });
+          }
         }
 
         this.#updateNearbyInteractables(this.player.getBounds());
@@ -702,6 +720,7 @@ class FresnelPeriscopeGame {
         if (this.nearbyDoor && this.input.isKeyPressed(this.nearbyDoor.interactKey)) {
           if (this.nearbyDoor.toggle(preBounds)) {
             this.#syncColliders();
+            this.sound.playDoorToggle(this.nearbyDoor.isOpen);
             this.notifications.notify({
               text: `${this.nearbyDoor.label} ${this.nearbyDoor.isOpen ? 'opened' : 'closed'}`,
               type: NOTIFICATION_TYPES.DOOR,
@@ -711,6 +730,7 @@ class FresnelPeriscopeGame {
               dedupeKey: `door-${this.nearbyDoor.id}`,
             });
           } else if (this.nearbyDoor.locked) {
+            this.sound.playDoorLocked();
             this.notifications.notify({
               text: `${this.nearbyDoor.label} locked — align optical circuit`,
               type: NOTIFICATION_TYPES.DOOR,

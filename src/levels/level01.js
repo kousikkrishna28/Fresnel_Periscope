@@ -1,18 +1,19 @@
 /**
  * Level 1 – Lighthouse Entrance
- * Introduces movement, door interaction, and reaching the stairwell exit.
+ * Introduces movement, door interaction, coastal exploration, and reaching the stairwell exit.
  */
 export const LEVEL_01 = Object.freeze({
   id: 'level-01',
   levelNumber: 1,
   name: 'LIGHTHOUSE ENTRANCE',
-  description: 'Explore the lower vestibule and reach the East Stairwell Exit.',
+  description: 'Explore the lower vestibule, open the sealed bulkhead, and reach the East Stairwell Exit.',
   completionMessage: 'Vestibule cleared. Ascending to the First Prism chamber.',
+  tutorialHint: 'Controls: Move with WASD or Arrow Keys · Press E near bulkheads · ESC pauses',
   tileSize: 40,
   spawn: { col: 3.5, row: 11.5 },
   timer: { mode: 'countup', durationSeconds: 0 },
   objectives: {
-    default: 'Explore the vestibule and reach the East Stairwell Exit',
+    default: 'Open the Vestibule Bulkhead [E] and reach the East Stairwell Exit',
     solved: 'Enter the East Stairwell Exit to ascend',
   },
   // 32 columns x 18 rows
@@ -38,14 +39,21 @@ export const LEVEL_01 = Object.freeze({
   ],
   decorations: [
     { kind: 'sea_lock_door', col: 0.15, row: 9.2, widthTiles: 0.75, heightTiles: 2.4 },
-    { kind: 'storm_window', col: 13.2, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 2.8, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 12.6, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
     { kind: 'storm_window', col: 17.8, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
+    { kind: 'study_desk', col: 14.9, row: 1.15, widthTiles: 2.2, heightTiles: 0.7 },
+    { kind: 'blocked_grate', col: 15.0, row: 13.9, widthTiles: 2.0, heightTiles: 0.75 },
+    { kind: 'pipe_run', col: 24.4, row: 11.8, widthTiles: 5.0, heightTiles: 0.3 },
+    { kind: 'gauge_panel', col: 29.75, row: 8.2, widthTiles: 0.4, heightTiles: 0.9 },
     { kind: 'stair_sign', col: 26.3, row: 4.1, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   lights: [
-    { col: 3.5, row: 11.5, color: 'gold', radius: 190 },
-    { col: 15.5, row: 8.5, color: 'gold', radius: 200 },
-    { col: 27.5, row: 3.0, color: 'cyan', radius: 185 },
+    { col: 3.5, row: 11.5, color: 'gold', radius: 195 },
+    { col: 8.5, row: 8.8, color: 'gold', radius: 135 },
+    { col: 15.5, row: 8.5, color: 'gold', radius: 205 },
+    { col: 27.5, row: 2.5, color: 'cyan', radius: 195 },
+    { col: 29.5, row: 8.6, color: 'cyan', radius: 80 },
   ],
   foregroundLintels: [
     { col: 8, row: 8, widthTiles: 3, heightPx: 9 },

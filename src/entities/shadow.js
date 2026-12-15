@@ -77,11 +77,15 @@ export class Shadow {
     }
   }
 
-  setEnabled(enabled) {
+  setEnabled(enabled, updateInitial = true) {
     this.enabled = Boolean(enabled);
+    if (updateInitial) {
+      this.initialEnabled = this.enabled;
+    }
     if (!this.enabled) {
       this.isActive = false;
       this.warningLevel = 0;
+      this.hazardTriggered = false;
     }
   }
 
