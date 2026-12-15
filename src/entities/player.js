@@ -1,9 +1,9 @@
 /**
  * Player Entity (Logic & Animation State Only)
  *
- * Manages configurable spawn coordinates, 4-directional normalized movement
- * using delta time, and idle/walk animation timing.
- * Kept strictly separate from input listeners and Canvas rendering.
+ * Manages configurable spawn coordinates, configurable AABB collision bounds,
+ * 4-directional normalized movement with collision resolution, and idle/walk
+ * animation timing. Kept strictly separate from input listeners and rendering.
  */
 
 export const PLAYER_ANIM_STATES = Object.freeze({
@@ -13,9 +13,13 @@ export const PLAYER_ANIM_STATES = Object.freeze({
 
 export const DEFAULT_PLAYER_CONFIG = Object.freeze({
   spawnX: 240,
-  spawnY: 608, // Boots rest naturally near chamber floor (632 - 24)
+  spawnY: 608, // Bottom of 44px collider (+2 offset) lands flush on floorY (632)
   width: 32,
   height: 48,
+  colliderWidth: 24,
+  colliderHeight: 44,
+  colliderOffsetX: 0,
+  colliderOffsetY: 2,
   speed: 220, // Logical pixels per second
 });
 
@@ -26,6 +30,10 @@ export class Player {
    *   spawnY?: number,
    *   width?: number,
    *   height?: number,
+   *   colliderWidth?: number,
+   *   colliderHeight?: number,
+   *   colliderOffsetX?: number,
+   *   colliderOffsetY?: number,
    *   speed?: number,
    * }} [config]
    */
@@ -37,6 +45,10 @@ export class Player {
 
     this.width = this.config.width;
     this.height = this.config.height;
+    this.colliderWidth = this.config.colliderWidth;
+    this.colliderHeight = this.config.colliderHeight;
+    this.colliderOffsetX = this.config.colliderOffsetX;
+    this.colliderOffsetY = this.config.colliderOffsetY;
     this.speed = this.config.speed;
 
     this.x = this.config.spawnX;
@@ -51,6 +63,13 @@ export class Player {
     this.animState = PLAYER_ANIM_STATES.IDLE;
     this.animTime = 0;
     this.walkPhase = 0;
+    this.lastCollision = {
+      hitLeft: false,
+      hitRight: false,
+      hitTop: false,
+      hitBottom: false,
+      collidedIds: [],
+    };
   }
 
   /**
@@ -68,6 +87,13 @@ export class Player {
     this.animState = PLAYER_ANIM_STATES.IDLE;
     this.animTime = 0;
     this.walkPhase = 0;
+    this.lastCollision = {
+      hitLeft: false,
+      hitRight: false,
+      hitTop: false,
+      hitBottom: false,
+      collidedIds: [],
+    };
   }
 
   /**
@@ -81,11 +107,44 @@ export class Player {
   }
 
   /**
-   * Update player movement and animation state from a 2D directional vector.
+   * Configure player collision AABB dimensions and center offset.
+   * @param {{ width?: number, height?: number, offsetX?: number, offsetY?: number }} dimensions
+   */
+  setCollisionDimensions({ width, height, offsetX, offsetY } = {}) {
+    if (Number.isFinite(width) && width > 0) {
+      this.colliderWidth = width;
+    }
+    if (Number.isFinite(height) && height > 0) {
+      this.colliderHeight = height;
+    }
+    if (Number.isFinite(offsetX)) {
+      this.colliderOffsetX = offsetX;
+    }
+    if (Number.isFinite(offsetY)) {
+      this.colliderOffsetY = offsetY;
+    }
+  }
+
+  /**
+   * Return current world-space AABB collision rectangle (top-left x, y, width, height).
+   * @returns {{ x: number, y: number, width: number, height: number }}
+   */
+  getBounds() {
+    return {
+      x: this.x - this.colliderWidth / 2 + this.colliderOffsetX,
+      y: this.y - this.colliderHeight / 2 + this.colliderOffsetY,
+      width: this.colliderWidth,
+      height: this.colliderHeight,
+    };
+  }
+
+  /**
+   * Update player movement, collision resolution, and animation state.
    * @param {number} dt - Delta time in seconds.
    * @param {{ x: number, y: number }} [inputVector]
+   * @param {import('../systems/collisionSystem.js').CollisionSystem | null} [collisionSystem]
    */
-  update(dt, inputVector = { x: 0, y: 0 }) {
+  update(dt, inputVector = { x: 0, y: 0 }, collisionSystem = null) {
     if (dt <= 0) {
       return;
     }
@@ -101,8 +160,31 @@ export class Player {
       this.vx = normX * this.speed;
       this.vy = normY * this.speed;
 
-      this.x += this.vx * dt;
-      this.y += this.vy * dt;
+      const dx = this.vx * dt;
+      const dy = this.vy * dt;
+
+      if (collisionSystem) {
+        const resolved = collisionSystem.resolveMovement(this.getBounds(), dx, dy);
+        this.x = resolved.x + this.colliderWidth / 2 - this.colliderOffsetX;
+        this.y = resolved.y + this.colliderHeight / 2 - this.colliderOffsetY;
+
+        if (resolved.hitLeft || resolved.hitRight) {
+          this.vx = 0;
+        }
+        if (resolved.hitTop || resolved.hitBottom) {
+          this.vy = 0;
+        }
+        this.lastCollision = {
+          hitLeft: resolved.hitLeft,
+          hitRight: resolved.hitRight,
+          hitTop: resolved.hitTop,
+          hitBottom: resolved.hitBottom,
+          collidedIds: resolved.collidedIds,
+        };
+      } else {
+        this.x += dx;
+        this.y += dy;
+      }
 
       if (rawX !== 0) {
         this.facing = rawX > 0 ? 1 : -1;
@@ -119,6 +201,13 @@ export class Player {
       this.moveDirY = 0;
       this.animState = PLAYER_ANIM_STATES.IDLE;
       this.walkPhase = 0;
+      this.lastCollision = {
+        hitLeft: false,
+        hitRight: false,
+        hitTop: false,
+        hitBottom: false,
+        collidedIds: [],
+      };
     }
 
     this.animTime += dt;
@@ -133,6 +222,7 @@ export class Player {
       y: this.y,
       width: this.width,
       height: this.height,
+      bounds: this.getBounds(),
       vx: this.vx,
       vy: this.vy,
       speed: this.speed,
@@ -142,6 +232,7 @@ export class Player {
       animState: this.animState,
       animTime: this.animTime,
       walkPhase: this.walkPhase,
+      lastCollision: this.lastCollision,
     };
   }
 }

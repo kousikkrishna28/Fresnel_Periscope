@@ -5,10 +5,11 @@
  * and LighthouseScene, and integrates the unified InputManager.
  */
 
-import { Viewport } from './core/viewport.js';
+import { Viewport, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './core/viewport.js';
 import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
+import { CollisionSystem } from './systems/collisionSystem.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
@@ -24,6 +25,9 @@ class FresnelPeriscopeGame {
     this.input = null;
     this.loop = null;
     this.scene = new LighthouseScene();
+    this.collisionSystem = new CollisionSystem({
+      worldBounds: { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
+    });
     this.player = new Player();
 
     this.watchSeconds = 0;
@@ -91,6 +95,7 @@ class FresnelPeriscopeGame {
     });
 
     this.#registerStates();
+    this.collisionSystem.setSolids(this.scene.getColliders());
     this.ui.init();
     this.input.init();
 
@@ -168,7 +173,7 @@ class FresnelPeriscopeGame {
       update: (dt) => {
         this.watchSeconds += dt;
         this.scene.update(dt);
-        this.player.update(dt, this.input.getMovementVector());
+        this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
         this.ui.updateWatchTimer(this.watchSeconds);
         this.ui.updateDevInput(this.input?.getSnapshot(), this.player.getSnapshot());
       },

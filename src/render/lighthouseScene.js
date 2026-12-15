@@ -22,13 +22,32 @@ const PALETTE = Object.freeze({
   warningRed: '#E05252',
 });
 
-const CHAMBER = Object.freeze({
+export const CHAMBER = Object.freeze({
   wallWidth: 84,
   ceilingHeight: 76,
   floorY: 632,
   blockWidth: 64,
   blockHeight: 32,
 });
+
+const CHAMBER_OBSTACLES = Object.freeze([
+  {
+    id: 'obstacle-plinth',
+    x: 560,
+    y: 544,
+    width: 96,
+    height: 88,
+    label: 'Masonry Ballast Plinth',
+  },
+  {
+    id: 'obstacle-catwalk',
+    x: 820,
+    y: 472,
+    width: 184,
+    height: 24,
+    label: 'Iron Catwalk Deck',
+  },
+]);
 
 function seededUnit(seed) {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
@@ -55,6 +74,49 @@ export class LighthouseScene {
       });
     }
     return motes;
+  }
+
+  /**
+   * Return solid AABB colliders matching the lighthouse walls, floor, ceiling,
+   * and interior obstacles in 1280x720 logical coordinates.
+   */
+  getColliders() {
+    const innerWidth = LOGICAL_WIDTH - CHAMBER.wallWidth * 2;
+    return [
+      {
+        id: 'wall-left',
+        x: 0,
+        y: 0,
+        width: CHAMBER.wallWidth,
+        height: LOGICAL_HEIGHT,
+        label: 'Left Stone Wall',
+      },
+      {
+        id: 'wall-right',
+        x: LOGICAL_WIDTH - CHAMBER.wallWidth,
+        y: 0,
+        width: CHAMBER.wallWidth,
+        height: LOGICAL_HEIGHT,
+        label: 'Right Stone Wall',
+      },
+      {
+        id: 'ceiling',
+        x: CHAMBER.wallWidth,
+        y: 0,
+        width: innerWidth,
+        height: CHAMBER.ceilingHeight,
+        label: 'Stone Ceiling',
+      },
+      {
+        id: 'floor',
+        x: CHAMBER.wallWidth,
+        y: CHAMBER.floorY,
+        width: innerWidth,
+        height: LOGICAL_HEIGHT - CHAMBER.floorY,
+        label: 'Stone Floor',
+      },
+      ...CHAMBER_OBSTACLES.map((obstacle) => ({ ...obstacle })),
+    ];
   }
 
   /**
@@ -106,6 +168,7 @@ export class LighthouseScene {
     this.#drawStoneSideWalls(ctx);
     this.#drawCeiling(ctx);
     this.#drawFloor(ctx);
+    this.#drawSolidObstacles(ctx);
     this.#drawAtmosphericMotes(ctx);
     this.#drawFrameVignette(ctx);
   }
@@ -432,6 +495,55 @@ export class LighthouseScene {
     floorGlow.addColorStop(1, 'rgba(245, 199, 106, 0)');
     ctx.fillStyle = floorGlow;
     ctx.fillRect(CHAMBER.wallWidth, CHAMBER.floorY, LOGICAL_WIDTH - CHAMBER.wallWidth * 2, 24);
+  }
+
+  #drawSolidObstacles(ctx) {
+    // 1. Masonry Ballast Plinth (sitting flush on floorY = 632)
+    const plinth = CHAMBER_OBSTACLES[0];
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(plinth.x, plinth.y, plinth.width, plinth.height);
+
+    // Cut stone courses inside the plinth
+    this.#drawStoneBlock(ctx, plinth.x + 2, plinth.y + 4, 45, 40, 801);
+    this.#drawStoneBlock(ctx, plinth.x + 49, plinth.y + 4, 45, 40, 802);
+    this.#drawStoneBlock(ctx, plinth.x + 2, plinth.y + 46, 60, 40, 803);
+    this.#drawStoneBlock(ctx, plinth.x + 64, plinth.y + 46, 30, 40, 804);
+
+    // Top iron cap & brass corner rivets for crisp readability
+    ctx.fillStyle = PALETTE.deepBlueMid;
+    ctx.fillRect(plinth.x, plinth.y, plinth.width, 8);
+    ctx.fillStyle = PALETTE.fog;
+    ctx.fillRect(plinth.x, plinth.y, plinth.width, 2);
+    ctx.fillStyle = PALETTE.gold;
+    ctx.fillRect(plinth.x + 6, plinth.y + 3, 3, 3);
+    ctx.fillRect(plinth.x + plinth.width - 9, plinth.y + 3, 3, 3);
+
+    // 2. Raised Iron Catwalk Deck
+    const catwalk = CHAMBER_OBSTACLES[1];
+
+    // Background support struts beneath catwalk (visual only)
+    ctx.strokeStyle = PALETTE.shadow;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(catwalk.x + 18, catwalk.y + catwalk.height);
+    ctx.lineTo(catwalk.x + 18, CHAMBER.floorY);
+    ctx.moveTo(catwalk.x + catwalk.width - 18, catwalk.y + catwalk.height);
+    ctx.lineTo(catwalk.x + catwalk.width - 18, CHAMBER.floorY);
+    ctx.stroke();
+
+    // Solid catwalk beam body
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(catwalk.x, catwalk.y, catwalk.width, catwalk.height);
+    ctx.fillStyle = PALETTE.deepBlue;
+    ctx.fillRect(catwalk.x + 2, catwalk.y + 3, catwalk.width - 4, catwalk.height - 6);
+    ctx.fillStyle = PALETTE.fog;
+    ctx.fillRect(catwalk.x, catwalk.y, catwalk.width, 2);
+
+    // Rivets along iron girder
+    ctx.fillStyle = 'rgba(169, 186, 200, 0.45)';
+    for (let rx = catwalk.x + 10; rx < catwalk.x + catwalk.width - 8; rx += 22) {
+      ctx.fillRect(rx, catwalk.y + 10, 3, 3);
+    }
   }
 
   #drawStoneBlock(ctx, x, y, w, h, seed) {
