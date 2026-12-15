@@ -58,6 +58,14 @@ export class LighthouseScene {
   }
 
   /**
+   * Reset chamber animation timers and mist particles for a fresh watch.
+   */
+  reset() {
+    this.elapsed = 0;
+    this.motes = this.#createMotes(34);
+  }
+
+  /**
    * Advance scene animation timers and particle positions.
    * @param {number} dt - Clamped delta time in seconds.
    */
@@ -265,7 +273,8 @@ export class LighthouseScene {
   #drawSconceAndBeam(ctx, gameState) {
     const sconceX = CHAMBER.wallWidth + 14;
     const sconceY = 264;
-    const isActive = gameState === 'ACTIVE';
+    const isActive =
+      gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'VICTORY';
     const flicker = 0.92 + 0.08 * Math.sin(this.elapsed * 5.2);
     const sweep = Math.sin(this.elapsed * 0.55) * 0.09;
     const beamAngle = 0.26 + (isActive ? sweep : sweep * 0.35);

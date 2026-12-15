@@ -1,0 +1,204 @@
+/**
+ * UI Manager
+ *
+ * Syncs all seven state overlays (MAIN_MENU, PLAYING, PAUSED, GAME_OVER,
+ * VICTORY, SETTINGS, CREDITS) with StateManager transitions and exposes
+ * clean focusable controls for keyboard navigation.
+ */
+
+import { GAME_STATES } from '../core/stateManager.js';
+
+/**
+ * Format elapsed seconds as MM:SS.
+ * @param {number} seconds
+ * @returns {string}
+ */
+export function formatWatchTime(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  const mins = String(Math.floor(whole / 60)).padStart(2, '0');
+  const secs = String(whole % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+export class UIManager {
+  /**
+   * @param {{
+   *   onStartGame: () => void,
+   *   onOpenSettings: () => void,
+   *   onOpenCredits: () => void,
+   *   onPause: () => void,
+   *   onResume: () => void,
+   *   onRestart: () => void,
+   *   onReturnToMenu: () => void,
+   *   onRetry: () => void,
+   *   onContinueVictory: () => void,
+   *   onDevGameOver: () => void,
+   *   onDevVictory: () => void,
+   * }} actions
+   */
+  constructor(actions) {
+    this.actions = actions;
+    this.activeState = GAME_STATES.MAIN_MENU;
+
+    this.screens = new Map([
+      [GAME_STATES.MAIN_MENU, document.getElementById('screen-main-menu')],
+      [GAME_STATES.PLAYING, document.getElementById('screen-playing')],
+      [GAME_STATES.PAUSED, document.getElementById('screen-paused')],
+      [GAME_STATES.GAME_OVER, document.getElementById('screen-game-over')],
+      [GAME_STATES.VICTORY, document.getElementById('screen-victory')],
+      [GAME_STATES.SETTINGS, document.getElementById('screen-settings')],
+      [GAME_STATES.CREDITS, document.getElementById('screen-credits')],
+    ]);
+
+    this.hudTimer = document.getElementById('hud-timer');
+    this.pausedTimer = document.getElementById('paused-timer');
+    this.victoryTimer = document.getElementById('victory-timer');
+
+    this.musicSlider = document.getElementById('slider-music');
+    this.musicValue = document.getElementById('value-music');
+    this.sfxSlider = document.getElementById('slider-sfx');
+    this.sfxValue = document.getElementById('value-sfx');
+
+    this.settings = {
+      musicVolume: 70,
+      sfxVolume: 85,
+    };
+
+    this.bindings = [];
+  }
+
+  init() {
+    this.#bindClick('btn-start-game', () => this.actions.onStartGame());
+    this.#bindClick('btn-settings', () => this.actions.onOpenSettings());
+    this.#bindClick('btn-credits', () => this.actions.onOpenCredits());
+
+    this.#bindClick('btn-pause', () => this.actions.onPause());
+    this.#bindClick('btn-dev-gameover', () => this.actions.onDevGameOver());
+    this.#bindClick('btn-dev-victory', () => this.actions.onDevVictory());
+
+    this.#bindClick('btn-resume', () => this.actions.onResume());
+    this.#bindClick('btn-restart', () => this.actions.onRestart());
+    this.#bindClick('btn-pause-menu', () => this.actions.onReturnToMenu());
+
+    this.#bindClick('btn-retry', () => this.actions.onRetry());
+    this.#bindClick('btn-gameover-menu', () => this.actions.onReturnToMenu());
+
+    this.#bindClick('btn-continue', () => this.actions.onContinueVictory());
+    this.#bindClick('btn-victory-menu', () => this.actions.onReturnToMenu());
+
+    this.#bindClick('btn-settings-back', () => this.actions.onReturnToMenu());
+    this.#bindClick('btn-credits-back', () => this.actions.onReturnToMenu());
+
+    if (this.musicSlider) {
+      const onMusicInput = () => {
+        this.settings.musicVolume = Number(this.musicSlider.value);
+        if (this.musicValue) {
+          this.musicValue.textContent = `${this.settings.musicVolume}%`;
+        }
+      };
+      this.musicSlider.addEventListener('input', onMusicInput);
+      this.bindings.push([this.musicSlider, 'input', onMusicInput]);
+    }
+
+    if (this.sfxSlider) {
+      const onSfxInput = () => {
+        this.settings.sfxVolume = Number(this.sfxSlider.value);
+        if (this.sfxValue) {
+          this.sfxValue.textContent = `${this.settings.sfxVolume}%`;
+        }
+      };
+      this.sfxSlider.addEventListener('input', onSfxInput);
+      this.bindings.push([this.sfxSlider, 'input', onSfxInput]);
+    }
+  }
+
+  /**
+   * Show the overlay corresponding to nextState and hide all others.
+   * @param {string} nextState
+   * @param {{ watchSeconds?: number }} [meta]
+   */
+  showState(nextState, meta = {}) {
+    this.activeState = nextState;
+
+    for (const [stateName, el] of this.screens.entries()) {
+      if (!el) {
+        continue;
+      }
+
+      if (stateName === nextState) {
+        el.hidden = false;
+        window.requestAnimationFrame(() => {
+          if (this.activeState === stateName) {
+            el.classList.add('is-visible');
+          }
+        });
+      } else {
+        el.classList.remove('is-visible');
+        el.hidden = true;
+      }
+    }
+
+    if (typeof meta.watchSeconds === 'number') {
+      this.updateWatchTimer(meta.watchSeconds);
+    }
+
+    // Focus primary control on modal/menu screens for immediate Enter/Arrow usage
+    if (nextState !== GAME_STATES.PLAYING) {
+      const controls = this.getFocusableControls();
+      if (controls.length > 0) {
+        window.requestAnimationFrame(() => {
+          controls[0].focus();
+        });
+      }
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  /**
+   * Update timer readouts across HUD, Pause, and Victory screens.
+   * @param {number} watchSeconds
+   */
+  updateWatchTimer(watchSeconds) {
+    const formatted = formatWatchTime(watchSeconds);
+    if (this.hudTimer) {
+      this.hudTimer.textContent = formatted;
+    }
+    if (this.pausedTimer) {
+      this.pausedTimer.textContent = formatted;
+    }
+    if (this.victoryTimer) {
+      this.victoryTimer.textContent = formatted;
+    }
+  }
+
+  /**
+   * Return ordered interactive controls inside the currently active state screen.
+   * @returns {HTMLElement[]}
+   */
+  getFocusableControls() {
+    const activeScreen = this.screens.get(this.activeState);
+    if (!activeScreen || activeScreen.hidden) {
+      return [];
+    }
+    return Array.from(
+      activeScreen.querySelectorAll('button:not([disabled]), input:not([disabled])')
+    );
+  }
+
+  destroy() {
+    for (const [el, eventName, handler] of this.bindings) {
+      el.removeEventListener(eventName, handler);
+    }
+    this.bindings = [];
+  }
+
+  #bindClick(id, handler) {
+    const el = document.getElementById(id);
+    if (!el) {
+      return;
+    }
+    el.addEventListener('click', handler);
+    this.bindings.push([el, 'click', handler]);
+  }
+}

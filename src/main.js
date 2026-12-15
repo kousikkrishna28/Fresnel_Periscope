@@ -1,49 +1,66 @@
 /**
- * Fresnel Periscope (G0727) — Phase 04 Entry Point
+ * Fresnel Periscope (G0727) — Phase 05 Entry Point
  *
- * Reuses the single #game-canvas and manages:
- * - Responsive 1280x720 (16:9) Viewport scaling with high-DPI support
- * - Decoupled GameLoop (update vs. render)
- * - Temporary lighthouse interior Canvas 2D environment
- * - Title / Active screen initialization and clean resource teardown
+ * Reuses the single #game-canvas, Viewport, GameLoop, and LighthouseScene.
+ * Coordinates all seven states through the centralized StateManager:
+ * MAIN_MENU, PLAYING, PAUSED, GAME_OVER, VICTORY, SETTINGS, CREDITS.
  */
 
 import { Viewport } from './core/viewport.js';
 import { GameLoop } from './core/loop.js';
+import { StateManager, GAME_STATES } from './core/stateManager.js';
+import { InputController } from './core/input.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
-
-const GAME_STATES = Object.freeze({
-  TITLE: 'TITLE',
-  INITIALIZING: 'INITIALIZING',
-  ACTIVE: 'ACTIVE',
-});
+import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
   constructor() {
     this.container = document.getElementById('game-container');
     this.canvas = document.getElementById('game-canvas');
-    this.titleScreen = document.getElementById('title-screen');
-    this.startButton = document.getElementById('start-button');
-    this.statusReadout = document.getElementById('status-readout');
-    this.sessionOverlay = document.getElementById('session-overlay');
-    this.sessionStatus = document.getElementById('session-status');
-    this.returnButton = document.getElementById('return-button');
 
     this.ctx = null;
     this.viewport = null;
     this.loop = null;
     this.scene = new LighthouseScene();
 
-    this.state = GAME_STATES.TITLE;
+    this.watchSeconds = 0;
     this.isInitialized = false;
 
-    this.handleStartClick = () => this.startGame();
-    this.handleReturnClick = () => this.returnToTitle();
+    this.stateManager = new StateManager({
+      onStateChange: (nextState) => {
+        this.ui?.showState(nextState, { watchSeconds: this.watchSeconds });
+      },
+    });
+
+    this.ui = new UIManager({
+      onStartGame: () => this.stateManager.transition(GAME_STATES.PLAYING, { restart: true }),
+      onOpenSettings: () => this.stateManager.transition(GAME_STATES.SETTINGS),
+      onOpenCredits: () => this.stateManager.transition(GAME_STATES.CREDITS),
+      onPause: () => this.stateManager.transition(GAME_STATES.PAUSED),
+      onResume: () => this.stateManager.transition(GAME_STATES.PLAYING, { resume: true }),
+      onRestart: () => this.stateManager.transition(GAME_STATES.PLAYING, { restart: true }),
+      onReturnToMenu: () => this.stateManager.transition(GAME_STATES.MAIN_MENU),
+      onRetry: () => this.stateManager.transition(GAME_STATES.PLAYING, { restart: true }),
+      onContinueVictory: () =>
+        this.stateManager.transition(GAME_STATES.PLAYING, { restart: true }),
+      onDevGameOver: () => this.stateManager.transition(GAME_STATES.GAME_OVER),
+      onDevVictory: () => this.stateManager.transition(GAME_STATES.VICTORY),
+    });
+
+    this.input = new InputController({
+      getState: () => this.stateManager.getState(),
+      onPauseToggle: () => this.#togglePause(),
+      onBackToMenu: () => this.stateManager.transition(GAME_STATES.MAIN_MENU),
+      onDevGameOver: () => this.stateManager.transition(GAME_STATES.GAME_OVER),
+      onDevVictory: () => this.stateManager.transition(GAME_STATES.VICTORY),
+      getFocusableControls: () => this.ui.getFocusableControls(),
+    });
+
     this.handleUnload = () => this.destroy();
   }
 
   /**
-   * Initialize canvas viewport, UI listeners, and rendering loop once.
+   * Initialize canvas viewport, UI, input, state machine, and single game loop.
    * @returns {boolean}
    */
   init() {
@@ -51,17 +68,14 @@ class FresnelPeriscopeGame {
       return true;
     }
 
-    if (!this.container || !this.canvas || !this.startButton || !this.titleScreen) {
-      console.error('[FresnelPeriscope] Required DOM elements are missing.');
+    if (!this.container || !this.canvas) {
+      console.error('[FresnelPeriscope] Required canvas/container elements missing.');
       return false;
     }
 
     const context = this.canvas.getContext('2d');
     if (!context) {
       console.error('[FresnelPeriscope] 2D canvas context is unavailable.');
-      if (this.statusReadout) {
-        this.statusReadout.textContent = 'CANVAS 2D UNAVAILABLE';
-      }
       return false;
     }
 
@@ -69,134 +83,130 @@ class FresnelPeriscopeGame {
     this.viewport = new Viewport(this.canvas, this.container, { maxDpr: 2 });
     this.viewport.init();
 
+    this.#registerStates();
+    this.ui.init();
+    this.input.init();
+
     this.loop = new GameLoop({
-      onUpdate: (dt) => this.update(dt),
-      onRender: () => this.render(),
+      onUpdate: (dt) => this.stateManager.update(dt),
+      onRender: () => this.#renderFrame(),
       maxDeltaSeconds: 0.05,
     });
 
-    this.startButton.addEventListener('click', this.handleStartClick);
-    if (this.returnButton) {
-      this.returnButton.addEventListener('click', this.handleReturnClick);
-    }
     window.addEventListener('pagehide', this.handleUnload);
 
     this.isInitialized = true;
-    this.#setState(GAME_STATES.TITLE);
+    this.stateManager.start(GAME_STATES.MAIN_MENU);
     this.loop.start();
 
     return true;
   }
 
   /**
-   * Update simulation and environment state.
-   * @param {number} dt - Clamped delta time in seconds.
-   */
-  update(dt) {
-    this.scene.update(dt);
-  }
-
-  /**
-   * Render the active scene in 1280x720 logical coordinates.
-   */
-  render() {
-    if (!this.ctx || !this.viewport) {
-      return;
-    }
-
-    this.viewport.beginFrame(this.ctx);
-    this.scene.render(this.ctx, this.state);
-  }
-
-  /**
-   * Transition from Title Screen to Active Chamber view.
-   */
-  startGame() {
-    if (!this.isInitialized || this.state !== GAME_STATES.TITLE) {
-      return;
-    }
-
-    this.#setState(GAME_STATES.INITIALIZING);
-    this.startButton.disabled = true;
-
-    if (this.statusReadout) {
-      this.statusReadout.textContent = 'INITIALIZING WATCH...';
-    }
-
-    window.requestAnimationFrame(() => {
-      if (!this.isInitialized) {
-        return;
-      }
-
-      this.#setState(GAME_STATES.ACTIVE);
-      this.titleScreen.classList.remove('is-visible');
-      this.titleScreen.hidden = true;
-
-      if (this.sessionOverlay) {
-        this.sessionOverlay.hidden = false;
-      }
-
-      if (this.sessionStatus) {
-        this.sessionStatus.textContent = 'CHAMBER READY — 1280×720 // 16:9';
-      }
-
-      this.startButton.disabled = false;
-    });
-  }
-
-  /**
-   * Return cleanly to the Title Screen.
-   */
-  returnToTitle() {
-    if (!this.isInitialized) {
-      return;
-    }
-
-    if (this.sessionOverlay) {
-      this.sessionOverlay.hidden = true;
-    }
-
-    this.titleScreen.hidden = false;
-    window.requestAnimationFrame(() => {
-      if (this.isInitialized) {
-        this.titleScreen.classList.add('is-visible');
-      }
-    });
-
-    this.#setState(GAME_STATES.TITLE);
-  }
-
-  /**
-   * Clean up loop, viewport observers, and DOM listeners.
+   * Cleanly tear down loop, viewport, input, UI, and state manager.
    */
   destroy() {
     if (!this.isInitialized) {
       return;
     }
 
-    if (this.loop) {
-      this.loop.stop();
-      this.loop = null;
-    }
+    this.loop?.stop();
+    this.viewport?.destroy();
+    this.input.destroy();
+    this.ui.destroy();
+    this.stateManager.destroy();
 
-    if (this.viewport) {
-      this.viewport.destroy();
-      this.viewport = null;
-    }
-
-    this.startButton?.removeEventListener('click', this.handleStartClick);
-    this.returnButton?.removeEventListener('click', this.handleReturnClick);
     window.removeEventListener('pagehide', this.handleUnload);
-
     this.isInitialized = false;
   }
 
-  #setState(nextState) {
-    this.state = nextState;
+  #registerStates() {
+    const renderStandbyBackdrop = (ctx, stateName) => {
+      this.scene.render(ctx, stateName);
+    };
 
-    if (this.statusReadout && nextState === GAME_STATES.TITLE) {
-      this.statusReadout.textContent = 'SYSTEM STANDBY';
+    // 1. MAIN_MENU: gentle standby lighthouse atmosphere behind menu
+    this.stateManager.register(GAME_STATES.MAIN_MENU, {
+      enter: () => {
+        this.watchSeconds = 0;
+        this.scene.reset();
+      },
+      update: (dt) => {
+        this.scene.update(dt * 0.65);
+      },
+      render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.MAIN_MENU),
+    });
+
+    // 2. PLAYING: active chamber simulation & elapsed watch timer
+    this.stateManager.register(GAME_STATES.PLAYING, {
+      enter: (_prevState, payload = {}) => {
+        if (payload.restart) {
+          this.watchSeconds = 0;
+          this.scene.reset();
+        }
+        this.ui.updateWatchTimer(this.watchSeconds);
+      },
+      update: (dt) => {
+        this.watchSeconds += dt;
+        this.scene.update(dt);
+        this.ui.updateWatchTimer(this.watchSeconds);
+      },
+      render: (ctx) => this.scene.render(ctx, GAME_STATES.PLAYING),
+    });
+
+    // 3. PAUSED: simulation completely halted; frozen frame rendered behind modal
+    this.stateManager.register(GAME_STATES.PAUSED, {
+      update: () => {
+        // Simulation must stop while paused
+      },
+      render: (ctx) => this.scene.render(ctx, GAME_STATES.PAUSED),
+    });
+
+    // 4. GAME_OVER: simulation halted; frozen scene behind failure overlay
+    this.stateManager.register(GAME_STATES.GAME_OVER, {
+      update: () => {},
+      render: (ctx) => this.scene.render(ctx, GAME_STATES.GAME_OVER),
+    });
+
+    // 5. VICTORY: simulation halted; lit chamber behind victory overlay
+    this.stateManager.register(GAME_STATES.VICTORY, {
+      update: () => {},
+      render: (ctx) => this.scene.render(ctx, GAME_STATES.VICTORY),
+    });
+
+    // 6. SETTINGS: ambient backdrop continues gently behind settings panel
+    this.stateManager.register(GAME_STATES.SETTINGS, {
+      update: (dt) => {
+        this.scene.update(dt * 0.4);
+      },
+      render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.SETTINGS),
+    });
+
+    // 7. CREDITS: ambient backdrop continues gently behind credits panel
+    this.stateManager.register(GAME_STATES.CREDITS, {
+      update: (dt) => {
+        this.scene.update(dt * 0.4);
+      },
+      render: (ctx) => renderStandbyBackdrop(ctx, GAME_STATES.CREDITS),
+    });
+  }
+
+  #togglePause() {
+    const current = this.stateManager.getState();
+    if (current === GAME_STATES.PLAYING) {
+      this.stateManager.transition(GAME_STATES.PAUSED);
+    } else if (current === GAME_STATES.PAUSED) {
+      this.stateManager.transition(GAME_STATES.PLAYING, { resume: true });
     }
+  }
+
+  #renderFrame() {
+    if (!this.ctx || !this.viewport) {
+      return;
+    }
+
+    this.viewport.beginFrame(this.ctx);
+    this.stateManager.render(this.ctx);
   }
 }
 

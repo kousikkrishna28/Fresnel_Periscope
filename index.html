@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="Fresnel Periscope — A 2D coastal horror puzzle game." />
+  <meta name="description" content="Fresnel Periscope (G0727) — A 2D coastal horror puzzle game." />
   <title>FRESNEL PERISCOPE</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -12,62 +12,241 @@
     <canvas
       id="game-canvas"
       class="game-canvas"
-      aria-label="Fresnel Periscope coastal lighthouse scene"
+      aria-label="Fresnel Periscope coastal lighthouse chamber"
     ></canvas>
 
-    <!-- Atmospheric vignette & scanline texture layer -->
+    <!-- Atmospheric vignette & subtle scanline texture -->
     <div class="atmosphere-vignette" aria-hidden="true"></div>
 
-    <!-- UI Overlay -->
+    <!-- Centralized State UI Overlay -->
     <div id="ui-overlay" class="ui-overlay">
-      <!-- Title Screen -->
+      <!-- 1. MAIN_MENU -->
       <section
-        id="title-screen"
-        class="title-screen is-visible"
+        id="screen-main-menu"
+        class="menu-screen is-visible"
+        data-state="MAIN_MENU"
         aria-labelledby="game-title"
       >
-        <div class="title-card">
+        <div class="panel-card title-card">
           <p class="station-tag">STATION G0727 // OUTER REEF LIGHT</p>
           <h1 id="game-title" class="game-title">FRESNEL PERISCOPE</h1>
           <p class="game-subtitle">
             Keep the beam alive. Watch what moves beneath the fog.
           </p>
 
-          <div class="title-actions">
-            <button
-              id="start-button"
-              class="start-button"
-              type="button"
-            >
+          <nav class="menu-actions" aria-label="Main Menu">
+            <button id="btn-start-game" class="menu-btn menu-btn--primary" type="button">
               START GAME
             </button>
-          </div>
+            <button id="btn-settings" class="menu-btn" type="button">
+              SETTINGS
+            </button>
+            <button id="btn-credits" class="menu-btn" type="button">
+              CREDITS
+            </button>
+          </nav>
 
-          <p id="status-readout" class="status-readout" aria-live="polite">
-            SYSTEM STANDBY
-          </p>
+          <p class="input-hint">USE ARROWS / TAB &amp; ENTER OR MOUSE</p>
         </div>
       </section>
 
-      <!-- Initialized Phase 01 Ready Overlay (no gameplay mechanics yet) -->
+      <!-- 2. PLAYING HUD -->
       <section
-        id="session-overlay"
-        class="session-overlay"
-        aria-live="polite"
+        id="screen-playing"
+        class="hud-screen"
+        data-state="PLAYING"
+        aria-label="Active Game HUD"
         hidden
       >
-        <div class="session-banner">
-          <span class="session-indicator" aria-hidden="true"></span>
-          <span id="session-status" class="session-status">
-            SYSTEM INITIALIZED — WATCH STANDING BY
-          </span>
-          <button
-            id="return-button"
-            class="return-button"
-            type="button"
-          >
-            TITLE
+        <header class="hud-top-bar">
+          <div class="hud-pill">
+            <span class="hud-indicator" aria-hidden="true"></span>
+            <span class="hud-label">WATCH ACTIVE</span>
+            <span id="hud-timer" class="hud-timer" aria-label="Elapsed watch time">00:00</span>
+          </div>
+
+          <button id="btn-pause" class="hud-btn" type="button">
+            PAUSE [ESC]
           </button>
+        </header>
+
+        <!-- Temporary Phase 05 dev-only access to GAME_OVER and VICTORY -->
+        <aside class="dev-test-bar" aria-label="Temporary state testing controls">
+          <span class="dev-tag">DEV TEST</span>
+          <button id="btn-dev-gameover" class="dev-btn dev-btn--danger" type="button">
+            GAME OVER [F8]
+          </button>
+          <button id="btn-dev-victory" class="dev-btn dev-btn--accent" type="button">
+            VICTORY [F9]
+          </button>
+        </aside>
+      </section>
+
+      <!-- 3. PAUSED -->
+      <section
+        id="screen-paused"
+        class="menu-screen modal-backdrop"
+        data-state="PAUSED"
+        aria-labelledby="paused-title"
+        hidden
+      >
+        <div class="panel-card">
+          <p class="station-tag">SIMULATION SUSPENDED</p>
+          <h2 id="paused-title" class="panel-title">PAUSED</h2>
+          <p class="panel-subtitle">
+            Watch Timer: <span id="paused-timer">00:00</span>
+          </p>
+
+          <nav class="menu-actions" aria-label="Pause Menu">
+            <button id="btn-resume" class="menu-btn menu-btn--primary" type="button">
+              RESUME
+            </button>
+            <button id="btn-restart" class="menu-btn" type="button">
+              RESTART
+            </button>
+            <button id="btn-pause-menu" class="menu-btn" type="button">
+              MAIN MENU
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- 4. GAME_OVER -->
+      <section
+        id="screen-game-over"
+        class="menu-screen modal-backdrop"
+        data-state="GAME_OVER"
+        aria-labelledby="gameover-title"
+        hidden
+      >
+        <div class="panel-card panel-card--danger">
+          <p class="station-tag station-tag--danger">SIGNAL LOST</p>
+          <h2 id="gameover-title" class="panel-title panel-title--danger">GAME OVER</h2>
+          <p class="panel-subtitle">
+            The chamber fell dark before the beacon could hold.
+          </p>
+
+          <nav class="menu-actions" aria-label="Game Over Menu">
+            <button id="btn-retry" class="menu-btn menu-btn--danger" type="button">
+              RETRY
+            </button>
+            <button id="btn-gameover-menu" class="menu-btn" type="button">
+              MAIN MENU
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- 5. VICTORY -->
+      <section
+        id="screen-victory"
+        class="menu-screen modal-backdrop"
+        data-state="VICTORY"
+        aria-labelledby="victory-title"
+        hidden
+      >
+        <div class="panel-card panel-card--victory">
+          <p class="station-tag station-tag--cyan">BEACON SUSTAINED</p>
+          <h2 id="victory-title" class="panel-title panel-title--gold">VICTORY</h2>
+          <p class="panel-subtitle">
+            Watch Time: <span id="victory-timer">00:00</span>
+          </p>
+
+          <nav class="menu-actions" aria-label="Victory Menu">
+            <button id="btn-continue" class="menu-btn menu-btn--primary" type="button">
+              CONTINUE
+            </button>
+            <button id="btn-victory-menu" class="menu-btn" type="button">
+              MAIN MENU
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- 6. SETTINGS -->
+      <section
+        id="screen-settings"
+        class="menu-screen"
+        data-state="SETTINGS"
+        aria-labelledby="settings-title"
+        hidden
+      >
+        <div class="panel-card">
+          <p class="station-tag">SYSTEM CONFIGURATION</p>
+          <h2 id="settings-title" class="panel-title">SETTINGS</h2>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-header">
+                <label for="slider-music">MUSIC VOLUME</label>
+                <span id="value-music" class="setting-value">70%</span>
+              </div>
+              <input
+                id="slider-music"
+                class="setting-slider"
+                type="range"
+                min="0"
+                max="100"
+                value="70"
+              />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-header">
+                <label for="slider-sfx">SOUND EFFECTS VOLUME</label>
+                <span id="value-sfx" class="setting-value">85%</span>
+              </div>
+              <input
+                id="slider-sfx"
+                class="setting-slider"
+                type="range"
+                min="0"
+                max="100"
+                value="85"
+              />
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-settings-back" class="menu-btn menu-btn--primary" type="button">
+              BACK
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. CREDITS -->
+      <section
+        id="screen-credits"
+        class="menu-screen"
+        data-state="CREDITS"
+        aria-labelledby="credits-title"
+        hidden
+      >
+        <div class="panel-card">
+          <p class="station-tag">STATION ARCHIVE</p>
+          <h2 id="credits-title" class="panel-title">CREDITS</h2>
+
+          <dl class="credits-list">
+            <div class="credit-item">
+              <dt>GAME TITLE</dt>
+              <dd>FRESNEL PERISCOPE</dd>
+            </div>
+            <div class="credit-item">
+              <dt>PROJECT ID</dt>
+              <dd>G0727</dd>
+            </div>
+            <div class="credit-item">
+              <dt>DEVELOPER</dt>
+              <dd>[Developer Credit Placeholder]</dd>
+            </div>
+          </dl>
+
+          <div class="menu-actions">
+            <button id="btn-credits-back" class="menu-btn menu-btn--primary" type="button">
+              BACK
+            </button>
+          </div>
         </div>
       </section>
     </div>
