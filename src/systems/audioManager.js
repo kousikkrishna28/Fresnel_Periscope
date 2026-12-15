@@ -50,6 +50,8 @@ export class AudioManager {
 
     this.loadedAssets = new Map();
     this.lastPlayedAt = new Map();
+    this.handleVisibilityChange = () => this.#onVisibilityChange();
+    this.visibilityBound = false;
   }
 
   #loadSavedSettings(overrides) {
@@ -161,9 +163,26 @@ export class AudioManager {
     }
 
     this.unlocked = true;
+    if (typeof document !== 'undefined' && !this.visibilityBound) {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      this.visibilityBound = true;
+    }
     this.#ensureAmbienceBed();
     this.#applyGainLevels();
     return true;
+  }
+
+  #onVisibilityChange() {
+    if (!this.ctx || typeof document === 'undefined') {
+      return;
+    }
+    if (document.hidden) {
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (!this.isPaused && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   /**
@@ -453,6 +472,10 @@ export class AudioManager {
   }
 
   destroy() {
+    if (typeof document !== 'undefined' && this.visibilityBound) {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      this.visibilityBound = false;
+    }
     if (this.ambienceNodes) {
       try {
         this.ambienceNodes.droneA.stop();

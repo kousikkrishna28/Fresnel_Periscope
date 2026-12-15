@@ -38,6 +38,7 @@ export class LighthouseScene {
     this.elapsed = 0;
     this.map = null;
     this.staticCache = null;
+    this.vignetteCache = null;
     this.motes = this.#createMotes(30);
   }
 
@@ -599,18 +600,30 @@ export class LighthouseScene {
   }
 
   #drawFrameVignette(ctx) {
-    const vignette = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.28,
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.68
-    );
-    vignette.addColorStop(0, 'rgba(7, 17, 31, 0)');
-    vignette.addColorStop(1, 'rgba(7, 17, 31, 0.52)');
+    if (!this.vignetteCache && typeof document !== 'undefined') {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = LOGICAL_WIDTH;
+      offscreen.height = LOGICAL_HEIGHT;
+      const octx = offscreen.getContext('2d');
+      if (octx) {
+        const vignette = octx.createRadialGradient(
+          LOGICAL_WIDTH * 0.5,
+          LOGICAL_HEIGHT * 0.5,
+          LOGICAL_WIDTH * 0.28,
+          LOGICAL_WIDTH * 0.5,
+          LOGICAL_HEIGHT * 0.5,
+          LOGICAL_WIDTH * 0.68
+        );
+        vignette.addColorStop(0, 'rgba(7, 17, 31, 0)');
+        vignette.addColorStop(1, 'rgba(7, 17, 31, 0.52)');
+        octx.fillStyle = vignette;
+        octx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        this.vignetteCache = offscreen;
+      }
+    }
 
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    if (this.vignetteCache) {
+      ctx.drawImage(this.vignetteCache, 0, 0);
+    }
   }
 }
