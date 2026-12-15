@@ -187,9 +187,23 @@ export class HUD {
   }
 
   #renderPuzzle(summary) {
-    if (!this.puzzleStatusEl || !summary) {
+    if (!this.puzzleStatusEl) {
       return;
     }
+
+    if (!summary || summary.totalCount === 0) {
+      const text = 'RECEIVERS: NONE';
+      if (text !== this.lastPuzzleText) {
+        this.puzzleStatusEl.textContent = text;
+        this.lastPuzzleText = text;
+      }
+      if (this.lastPuzzleSolved !== false) {
+        this.puzzleStatusEl.classList.remove('is-solved');
+        this.lastPuzzleSolved = false;
+      }
+      return;
+    }
+
     const solved = Boolean(summary.isSolved);
     const text = solved
       ? `RECEIVERS: ${summary.activeCount}/${summary.totalCount} (ALIGNED)`

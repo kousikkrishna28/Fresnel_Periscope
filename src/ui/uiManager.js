@@ -55,8 +55,10 @@ export class UIManager {
     this.hudShadowWarning = document.getElementById('hud-shadow-warning');
     this.pausedTimer = document.getElementById('paused-timer');
     this.victoryTimer = document.getElementById('victory-timer');
+    this.victoryTitle = document.getElementById('victory-title');
     this.victoryLevelName = document.getElementById('victory-level-name');
     this.victoryMessage = document.getElementById('victory-message');
+    this.victoryContinueBtn = document.getElementById('btn-continue');
     this.devInputReadout = document.getElementById('dev-input-readout');
 
     this.musicSlider = document.getElementById('slider-music');
@@ -148,11 +150,23 @@ export class UIManager {
     }
 
     if (nextState === GAME_STATES.VICTORY) {
+      if (this.victoryTitle) {
+        this.victoryTitle.textContent = meta.isFinalLevel ? 'FINAL VICTORY' : 'LEVEL COMPLETE';
+      }
       if (this.victoryLevelName && meta.levelName) {
-        this.victoryLevelName.textContent = meta.levelName;
+        const prefix =
+          typeof meta.levelNumber === 'number'
+            ? `LEVEL ${String(meta.levelNumber).padStart(2, '0')} // `
+            : '';
+        this.victoryLevelName.textContent = `${prefix}${meta.levelName}`;
       }
       if (this.victoryMessage && meta.completionMessage) {
         this.victoryMessage.textContent = meta.completionMessage;
+      }
+      if (this.victoryContinueBtn) {
+        this.victoryContinueBtn.textContent = meta.isFinalLevel
+          ? 'PLAY AGAIN (LEVEL 01)'
+          : `CONTINUE (${meta.nextLevelName ?? 'NEXT LEVEL'})`;
       }
     }
 

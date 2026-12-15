@@ -73,6 +73,20 @@ export class Player {
   }
 
   /**
+   * Update the player's configured spawn coordinates when loading a new level.
+   * @param {number} x
+   * @param {number} y
+   */
+  setSpawn(x, y) {
+    if (Number.isFinite(x)) {
+      this.config.spawnX = x;
+    }
+    if (Number.isFinite(y)) {
+      this.config.spawnY = y;
+    }
+  }
+
+  /**
    * Reset player position, velocity, facing, and animation timers.
    * @param {{ x?: number, y?: number }} [spawn]
    */
