@@ -175,10 +175,14 @@ export class LightBeamSystem {
     this.obstacles = [];
     this.prisms = [];
     this.receivers = [];
+    this.fogBands = [];
+    this.fogEnabled = true;
+    this.seaFogSystem = null;
 
     this.segments = [];
     this.hitPrismIds = new Set();
     this.hitReceiverIds = new Set();
+    this.hitFogIds = new Set();
     this.recalculationCount = 0;
     this.dirty = true;
   }
@@ -200,6 +204,21 @@ export class LightBeamSystem {
 
   setReceivers(receivers) {
     this.receivers = Array.isArray(receivers) ? receivers : [];
+    this.dirty = true;
+  }
+
+  setFogBands(bands) {
+    this.fogBands = Array.isArray(bands) ? bands : [];
+    this.dirty = true;
+  }
+
+  setFogEnabled(enabled) {
+    this.fogEnabled = Boolean(enabled);
+    this.dirty = true;
+  }
+
+  setFogSystem(seaFogSystem) {
+    this.seaFogSystem = seaFogSystem ?? null;
     this.dirty = true;
   }
 
@@ -227,12 +246,15 @@ export class LightBeamSystem {
     this.segments = [];
     this.hitPrismIds.clear();
     this.hitReceiverIds.clear();
+    this.hitFogIds.clear();
+
+    const activeFogBands = this.#resolveActiveFogBands();
 
     for (const source of this.sources) {
       if (!source || !source.active) {
         continue;
       }
-      this.#traceSource(source);
+      this.#traceSource(source, activeFogBands);
     }
 
     // Update all receivers after tracing every active beam source
@@ -255,21 +277,43 @@ export class LightBeamSystem {
     return this.hitPrismIds.has(prismId);
   }
 
-  #traceSource(source) {
+  isFogIntersectingBeam(fogId) {
+    return this.hitFogIds.has(fogId);
+  }
+
+  #resolveActiveFogBands() {
+    if (this.seaFogSystem) {
+      return this.seaFogSystem.enabled && Array.isArray(this.seaFogSystem.bands)
+        ? this.seaFogSystem.bands
+        : [];
+    }
+    return this.fogEnabled ? this.fogBands : [];
+  }
+
+  #traceSource(source, activeFogBands) {
     let ox = Number(source.x) || 0;
     let oy = Number(source.y) || 0;
     let dir = resolveDirectionVector(source.direction);
     let remaining = Math.max(0, Number(source.maxLength) || 0);
 
     const visitedPrisms = new Set();
+    const refractedFogsInLeg = new Set();
     let lastPrismId = null;
+    let prismBounces = 0;
+    let refractionCount = 0;
+    const maxSteps = this.maxBounces + 32;
 
-    for (let bounce = 0; bounce < this.maxBounces && remaining > 0.5; bounce += 1) {
+    for (
+      let step = 0;
+      step < maxSteps && prismBounces < this.maxBounces && remaining > 0.5;
+      step += 1
+    ) {
       const worldLimit = this.#distanceToWorldEdge(ox, oy, dir.x, dir.y, remaining);
       let closestDist = worldLimit;
       let hitKind = 'edge';
       let hitPrism = null;
       let hitReceiver = null;
+      let hitFog = null;
 
       // 1. Check solid walls, obstacles, and closed doors
       for (const rect of this.obstacles) {
@@ -336,9 +380,27 @@ export class LightBeamSystem {
         }
       }
 
+      // 4. Check active unvisited sea-fog bands for this beam leg
+      for (const band of activeFogBands) {
+        if (!this.#isValidActiveFogBand(band) || refractedFogsInLeg.has(band.id)) {
+          continue;
+        }
+        const fogHit = intersectRayAABB(ox, oy, dir.x, dir.y, band, closestDist);
+        if (fogHit !== null && fogHit < closestDist) {
+          closestDist = fogHit;
+          hitKind = 'fog';
+          hitFog = band;
+          hitPrism = null;
+          hitReceiver = null;
+        }
+      }
+
       let endX = ox + dir.x * closestDist;
       let endY = oy + dir.y * closestDist;
-      if (hitKind === 'prism' && hitPrism) {
+      if (hitKind === 'edge') {
+        endX = Math.min(Math.max(endX, this.worldBounds.x), this.worldBounds.x + this.worldBounds.width);
+        endY = Math.min(Math.max(endY, this.worldBounds.y), this.worldBounds.y + this.worldBounds.height);
+      } else if (hitKind === 'prism' && hitPrism) {
         endX = hitPrism.x;
         endY = hitPrism.y;
       } else if (hitKind === 'receiver' && hitReceiver) {
@@ -346,9 +408,55 @@ export class LightBeamSystem {
         endY = hitReceiver.y;
       }
 
+      if (hitKind === 'fog' && hitFog) {
+        const angleRad =
+          typeof hitFog.getRefractionRadians === 'function'
+            ? hitFog.getRefractionRadians(endX, endY, dir.x, dir.y)
+            : ((Number(hitFog.refractionStrength) || 0) * Math.PI) / 180;
+
+        refractedFogsInLeg.add(hitFog.id);
+        if (Math.abs(angleRad) < 1e-5) {
+          // Ray skimmed the outer boundary with zero deviation; continue straight without splitting
+          continue;
+        }
+
+        if (closestDist > 0.5) {
+          this.segments.push({
+            sourceId: source.id,
+            bounceIndex: prismBounces,
+            x1: ox,
+            y1: oy,
+            x2: endX,
+            y2: endY,
+            dx: dir.x,
+            dy: dir.y,
+            width: source.width,
+            color: source.color,
+            endType: 'fog',
+            fogId: hitFog.id,
+            refracted: refractionCount > 0,
+            refractionCount,
+          });
+        }
+
+        this.hitFogIds.add(hitFog.id);
+        refractionCount += 1;
+        remaining -= closestDist;
+        ox = endX;
+        oy = endY;
+
+        const cosA = Math.cos(angleRad);
+        const sinA = Math.sin(angleRad);
+        const rdx = dir.x * cosA - dir.y * sinA;
+        const rdy = dir.x * sinA + dir.y * cosA;
+        const rLen = Math.hypot(rdx, rdy) || 1;
+        dir = { x: rdx / rLen, y: rdy / rLen };
+        continue;
+      }
+
       this.segments.push({
         sourceId: source.id,
-        bounceIndex: bounce,
+        bounceIndex: prismBounces,
         x1: ox,
         y1: oy,
         x2: endX,
@@ -358,6 +466,8 @@ export class LightBeamSystem {
         width: source.width,
         color: source.color,
         endType: hitKind,
+        refracted: refractionCount > 0,
+        refractionCount,
       });
 
       if (hitKind === 'receiver' && hitReceiver) {
@@ -374,6 +484,9 @@ export class LightBeamSystem {
       visitedPrisms.add(hitPrism.id);
       this.hitPrismIds.add(hitPrism.id);
       lastPrismId = hitPrism.id;
+      prismBounces += 1;
+      refractedFogsInLeg.clear();
+      refractionCount = 0;
 
       remaining -= closestDist;
       ox = hitPrism.x;
@@ -383,6 +496,18 @@ export class LightBeamSystem {
           ? hitPrism.getDirectionVector()
           : getOrientationVector(hitPrism.orientation);
     }
+  }
+
+  #isValidActiveFogBand(band) {
+    return (
+      Boolean(band) &&
+      Boolean(band.active) &&
+      typeof band.id === 'string' &&
+      Number.isFinite(band.x) &&
+      Number.isFinite(band.y) &&
+      band.width > 0 &&
+      band.height > 0
+    );
   }
 
   #isValidReceiver(receiver) {

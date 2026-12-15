@@ -13,6 +13,7 @@ import { CollisionSystem } from './systems/collisionSystem.js';
 import { LightBeamSystem } from './systems/lightBeamSystem.js';
 import { PuzzleSystem } from './systems/puzzleSystem.js';
 import { PathRecorder } from './systems/pathRecorder.js';
+import { SeaFogSystem } from './systems/seaFogSystem.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
@@ -28,6 +29,7 @@ import {
   renderShadow,
 } from './render/entityRenderer.js';
 import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
+import { renderSeaFog } from './render/fogRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -61,9 +63,11 @@ class FresnelPeriscopeGame {
     this.lightBeamSystem = new LightBeamSystem({
       worldBounds: { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
     });
+    this.seaFogSystem = new SeaFogSystem(this.gameMap.seaFogConfig);
     this.lightBeamSystem.setSources(this.lightSources);
     this.lightBeamSystem.setPrisms(this.prisms);
     this.lightBeamSystem.setReceivers(this.receivers);
+    this.lightBeamSystem.setFogSystem(this.seaFogSystem);
 
     this.puzzleSystem = new PuzzleSystem();
     this.puzzleSystem.setGroups(this.gameMap.puzzleGroups);
@@ -222,6 +226,7 @@ class FresnelPeriscopeGame {
     this.pathRecorder.reset();
     this.pathRecorder.record(0, this.player);
     this.shadow.reset({ x: this.player.x, y: this.player.y });
+    this.seaFogSystem.reset();
     this.ui.updateShadowWarning(0);
 
     this.nearbyDoor = null;
@@ -348,6 +353,7 @@ class FresnelPeriscopeGame {
       stateName === GAME_STATES.PLAYING,
       this.nearbyDoor ? this.nearbyDoor.isBlockedByPlayer(this.player.getBounds()) : false
     );
+    renderSeaFog(ctx, this.seaFogSystem, this.scene.elapsed);
     renderLightSources(ctx, this.lightSources, this.scene.elapsed);
     renderLightBeams(ctx, this.lightBeamSystem.getSegments(), this.scene.elapsed);
     renderReceivers(ctx, this.receivers);
@@ -423,6 +429,10 @@ class FresnelPeriscopeGame {
         }
         for (const receiver of this.receivers) {
           receiver.update(dt);
+        }
+
+        if (this.seaFogSystem.update(dt)) {
+          this.lightBeamSystem.markDirty();
         }
 
         // Recalculate beams only when dirty, then re-evaluate optical puzzle state

@@ -12,6 +12,7 @@ import { Prism } from '../entities/prism.js';
 import { BeaconReceiver } from '../entities/beaconReceiver.js';
 import { Sentry } from '../entities/sentry.js';
 import { LightSource } from '../systems/lightBeamSystem.js';
+import { FogBand } from '../systems/seaFogSystem.js';
 
 /**
  * Primary Lighthouse Interior Map (32 x 18 tiles at 40px = 1280 x 720)
@@ -183,6 +184,60 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
     proximityWarningRange: 120,
     hazardRadius: 24,
   },
+  // Moving sea-fog refraction bands (tile coordinates)
+  seaFog: {
+    enabled: true,
+    bands: [
+      {
+        id: 'fog-central-west',
+        col: 11.6,
+        row: 9.2,
+        widthTiles: 3.6,
+        heightTiles: 1.6,
+        direction: 'down',
+        speed: 36,
+        boundaryMode: 'reverse',
+        bounds: { minCol: 11.2, maxCol: 20.8, minRow: 5.2, maxRow: 13.8 },
+        opacity: 0.34,
+        refractionStrength: 6,
+        edgeFeather: 10,
+        active: true,
+        label: 'Central Optical Sea-Fog',
+      },
+      {
+        id: 'fog-central-east',
+        col: 16.2,
+        row: 5.4,
+        widthTiles: 3.6,
+        heightTiles: 1.6,
+        direction: 'down',
+        speed: 30,
+        boundaryMode: 'reverse',
+        bounds: { minCol: 16.0, maxCol: 20.8, minRow: 5.2, maxRow: 13.8 },
+        opacity: 0.32,
+        refractionStrength: -5,
+        edgeFeather: 10,
+        active: true,
+        label: 'Optical Hall Cross-Drift',
+      },
+      {
+        id: 'fog-east-wing',
+        col: 27.2,
+        row: 4.4,
+        widthTiles: 2.6,
+        heightTiles: 1.6,
+        direction: 'left',
+        speed: 34,
+        boundaryMode: 'reverse',
+        bounds: { minCol: 24.1, maxCol: 30.8, minRow: 3.2, maxRow: 9.8 },
+        opacity: 0.32,
+        refractionStrength: 7,
+        edgeFeather: 10,
+        active: true,
+        label: 'East Gallery Drift Band',
+      },
+    ],
+  },
   // Patrolling lighthouse sentries (tile coordinates)
   sentries: [
     {
@@ -347,6 +402,24 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
       })
   );
 
+  const seaFogRaw = mapData.seaFog ?? { enabled: false, bands: [] };
+  const fogBands = (seaFogRaw.bands ?? []).map((b) => {
+    const rawBounds = b.bounds ?? {};
+    return new FogBand({
+      ...b,
+      x: tileMap.originX + b.col * size,
+      y: tileMap.originY + b.row * size,
+      width: (b.widthTiles ?? 3.5) * size,
+      height: (b.heightTiles ?? 1.6) * size,
+      bounds: {
+        minX: rawBounds.minCol !== undefined ? tileMap.originX + rawBounds.minCol * size : undefined,
+        maxX: rawBounds.maxCol !== undefined ? tileMap.originX + rawBounds.maxCol * size : undefined,
+        minY: rawBounds.minRow !== undefined ? tileMap.originY + rawBounds.minRow * size : undefined,
+        maxY: rawBounds.maxRow !== undefined ? tileMap.originY + rawBounds.maxRow * size : undefined,
+      },
+    });
+  });
+
   return {
     id: mapData.id,
     name: mapData.name,
@@ -360,6 +433,10 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     receivers,
     sentries,
     shadowConfig: mapData.shadow ?? { enabled: true, delaySeconds: 3.0 },
+    seaFogConfig: {
+      enabled: Boolean(seaFogRaw.enabled ?? true),
+      bands: fogBands,
+    },
     puzzleGroups: mapData.puzzleGroups ?? [],
     lightSources,
     decorations: mapData.decorations ?? [],

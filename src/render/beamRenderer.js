@@ -89,7 +89,16 @@ export function renderLightBeams(ctx, segments, elapsed) {
     const palette = BEAM_COLORS[seg.color] ?? BEAM_COLORS.gold;
     const width = seg.width ?? 6;
 
-    // 1. Subtle wide atmospheric glow
+    // 1. Subtle wide atmospheric glow (with cyan-mist dispersion shimmer when refracted)
+    if (seg.refracted) {
+      ctx.strokeStyle = 'rgba(54, 214, 231, 0.28)';
+      ctx.lineWidth = width * 3.4;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+    }
+
     ctx.strokeStyle = palette.outer;
     ctx.lineWidth = width * 2.8;
     ctx.beginPath();
@@ -138,7 +147,21 @@ export function renderLightBeams(ctx, segments, elapsed) {
       }
     }
 
-    // 5. Endpoint flare (reflection node or wall impact)
+    // 5. Endpoint flare (soft diffraction node at fog interface; brighter flare on wall/prism)
+    if (seg.endType === 'fog') {
+      const fogRadius = 7;
+      const fogGrad = ctx.createRadialGradient(seg.x2, seg.y2, 1, seg.x2, seg.y2, fogRadius);
+      fogGrad.addColorStop(0, 'rgba(169, 186, 200, 0.65)');
+      fogGrad.addColorStop(0.55, 'rgba(54, 214, 231, 0.35)');
+      fogGrad.addColorStop(1, 'rgba(7, 17, 31, 0)');
+
+      ctx.fillStyle = fogGrad;
+      ctx.beginPath();
+      ctx.arc(seg.x2, seg.y2, fogRadius, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+
     const flareRadius = seg.endType === 'prism' ? 14 : 11;
     const flareGrad = ctx.createRadialGradient(seg.x2, seg.y2, 1, seg.x2, seg.y2, flareRadius);
     flareGrad.addColorStop(0, palette.core);
