@@ -10,6 +10,7 @@ import { Door } from '../entities/door.js';
 import { ExitZone } from '../entities/exit.js';
 import { Prism } from '../entities/prism.js';
 import { BeaconReceiver } from '../entities/beaconReceiver.js';
+import { Sentry } from '../entities/sentry.js';
 import { LightSource } from '../systems/lightBeamSystem.js';
 
 /**
@@ -175,6 +176,35 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
       label: 'Entrance Auxiliary Latch',
     },
   ],
+  // Patrolling lighthouse sentries (tile coordinates)
+  sentries: [
+    {
+      id: 'sentry-central-hall',
+      routeMode: 'loop',
+      speed: 78,
+      detectionRange: 175,
+      fovHalfAngleDeg: 42,
+      waypoints: [
+        { col: 12.5, row: 12.5 },
+        { col: 19.5, row: 12.5 },
+        { col: 19.5, row: 6.5 },
+        { col: 12.5, row: 6.5 },
+      ],
+      label: 'Central Hall Watchman',
+    },
+    {
+      id: 'sentry-east-wing',
+      routeMode: 'pingpong',
+      speed: 72,
+      detectionRange: 165,
+      fovHalfAngleDeg: 45,
+      waypoints: [
+        { col: 28.5, row: 4.5 },
+        { col: 28.5, row: 9.5 },
+      ],
+      label: 'Stairwell Watchman',
+    },
+  ],
   // Lighthouse optical beam sources (tile coordinates)
   lightSources: [
     {
@@ -299,6 +329,17 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
       })
   );
 
+  const sentries = (mapData.sentries ?? []).map(
+    (s) =>
+      new Sentry({
+        ...s,
+        waypoints: (s.waypoints ?? []).map((wp) => ({
+          x: tileMap.originX + wp.col * size,
+          y: tileMap.originY + wp.row * size,
+        })),
+      })
+  );
+
   return {
     id: mapData.id,
     name: mapData.name,
@@ -310,6 +351,7 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     exits,
     prisms,
     receivers,
+    sentries,
     puzzleGroups: mapData.puzzleGroups ?? [],
     lightSources,
     decorations: mapData.decorations ?? [],

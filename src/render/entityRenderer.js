@@ -6,6 +6,7 @@
  */
 
 import { LOGICAL_WIDTH } from '../core/viewport.js';
+import { SENTRY_STATES } from '../entities/sentry.js';
 
 const PALETTE = Object.freeze({
   bg: '#07111F',
@@ -263,6 +264,174 @@ export function renderReceivers(ctx, receivers) {
       ctx.beginPath();
       ctx.arc(0, 0, 3, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Render patrolling Sentries, wall-clipped detection cones, facing lanterns,
+ * and subtle overhead behavior state indicators.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('../entities/sentry.js').Sentry[]} sentries
+ */
+export function renderSentries(ctx, sentries) {
+  for (const sentry of sentries) {
+    const {
+      x,
+      y,
+      state,
+      facingAngle,
+      facingSign,
+      walkPhase,
+      animTime,
+      detectionRange,
+      coneRays,
+      vx,
+      vy,
+    } = sentry;
+
+    const isMoving = Math.hypot(vx, vy) > 1;
+    const pulse = 0.65 + 0.35 * Math.sin(animTime * 6.5);
+
+    let stateColor = PALETTE.cyan;
+    let coneRgb = '54, 214, 231';
+    let coneAlpha = 0.14;
+    if (state === SENTRY_STATES.ALERT) {
+      stateColor = PALETTE.red;
+      coneRgb = '224, 82, 82';
+      coneAlpha = 0.22 + pulse * 0.08;
+    } else if (state === SENTRY_STATES.SEARCH) {
+      stateColor = PALETTE.gold;
+      coneRgb = '245, 199, 106';
+      coneAlpha = 0.18;
+    } else if (state === SENTRY_STATES.RETURN_TO_PATROL) {
+      stateColor = PALETTE.fog;
+      coneRgb = '169, 186, 200';
+      coneAlpha = 0.11;
+    }
+
+    ctx.save();
+
+    // 1. Wall-clipped Detection Cone
+    if (Array.isArray(coneRays) && coneRays.length >= 2) {
+      ctx.save();
+      const coneGrad = ctx.createRadialGradient(x, y, 8, x, y, detectionRange);
+      coneGrad.addColorStop(0, `rgba(${coneRgb}, ${(coneAlpha + 0.1).toFixed(3)})`);
+      coneGrad.addColorStop(0.75, `rgba(${coneRgb}, ${coneAlpha.toFixed(3)})`);
+      coneGrad.addColorStop(1, `rgba(${coneRgb}, 0.03)`);
+
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (const pt of coneRays) {
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(${coneRgb}, ${(coneAlpha + 0.22).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Sentry Body Silhouette (36x52 clockwork lighthouse watchman)
+    const stride = isMoving ? Math.sin(walkPhase) * 4.5 : 0;
+    const bob = isMoving ? Math.abs(Math.sin(walkPhase)) * -1.8 : Math.sin(animTime * 2) * 0.7;
+
+    ctx.translate(Math.round(x), Math.round(y));
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(7, 17, 31, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(0, 24, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.scale(facingSign, 1);
+
+    // Heavy iron boots
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(-7 - stride, 9, 6, 13);
+    ctx.fillRect(1 + stride, 9, 6, 13);
+    ctx.fillStyle = PALETTE.fog;
+    ctx.fillRect(-7 - stride, 20, 7, 2);
+    ctx.fillRect(1 + stride, 20, 7, 2);
+
+    // Armored torso & hunched diving-bell mantle
+    ctx.save();
+    ctx.translate(0, bob);
+
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.beginPath();
+    ctx.moveTo(-12, -11);
+    ctx.lineTo(11, -11);
+    ctx.lineTo(13, 12);
+    ctx.lineTo(-13, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.deepBlue;
+    ctx.fillRect(-10, -9, 20, 19);
+    ctx.fillStyle = PALETTE.fog;
+    ctx.fillRect(-10, -10, 20, 2);
+    ctx.fillStyle = PALETTE.gold;
+    ctx.fillRect(-7, -3, 3, 3);
+    ctx.fillRect(4, -3, 3, 3);
+
+    // Helmet dome
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.beginPath();
+    ctx.arc(0, -16, 9, Math.PI, 0);
+    ctx.lineTo(9, -10);
+    ctx.lineTo(-9, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.deepBlueLight;
+    ctx.fillRect(-7, -19, 14, 8);
+    ctx.restore();
+    ctx.restore();
+
+    // 3. Directional Headlight Eye pointing along exact facingAngle
+    const eyeX = Math.cos(facingAngle) * 7;
+    const eyeY = -14 + bob + Math.sin(facingAngle) * 4;
+    ctx.fillStyle = stateColor;
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Overhead Warning / State Badge
+    if (state !== SENTRY_STATES.PATROL) {
+      let badgeText = '!';
+      if (state === SENTRY_STATES.SEARCH) {
+        badgeText = '?';
+      } else if (state === SENTRY_STATES.RETURN_TO_PATROL) {
+        badgeText = 'RETURN';
+      }
+
+      const bw = badgeText.length > 2 ? 52 : 22;
+      const bh = 18;
+      const bx = -bw / 2;
+      const by = -48;
+
+      ctx.fillStyle = 'rgba(7, 17, 31, 0.92)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = stateColor;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+      ctx.fillStyle = stateColor;
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, 0, by + bh / 2 + 0.5);
     }
 
     ctx.restore();

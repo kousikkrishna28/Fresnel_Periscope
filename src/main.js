@@ -22,6 +22,7 @@ import {
   renderExits,
   renderPrisms,
   renderReceivers,
+  renderSentries,
 } from './render/entityRenderer.js';
 import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
 import { UIManager } from './ui/uiManager.js';
@@ -41,7 +42,9 @@ class FresnelPeriscopeGame {
     this.exits = this.gameMap.exits;
     this.prisms = this.gameMap.prisms;
     this.receivers = this.gameMap.receivers;
+    this.sentries = this.gameMap.sentries;
     this.lightSources = this.gameMap.lightSources;
+    this.activeObstacles = [];
     this.nearbyDoor = null;
     this.nearbyPrism = null;
     this.selectedPrism = null;
@@ -200,6 +203,9 @@ class FresnelPeriscopeGame {
     for (const source of this.lightSources) {
       source.reset();
     }
+    for (const sentry of this.sentries) {
+      sentry.reset();
+    }
 
     this.nearbyDoor = null;
     this.nearbyPrism = null;
@@ -212,6 +218,13 @@ class FresnelPeriscopeGame {
       completionMessage: this.gameMap.completionMessage,
     });
     this.#syncColliders();
+    for (const sentry of this.sentries) {
+      sentry.update(0.001, {
+        playerBounds: null,
+        collisionSystem: this.collisionSystem,
+        obstacles: this.activeObstacles,
+      });
+    }
     this.lightBeamSystem.recalculate();
     this.#evaluatePuzzles();
   }
@@ -234,6 +247,7 @@ class FresnelPeriscopeGame {
       }
     }
     const solids = [...this.gameMap.colliders, ...activeDoorColliders];
+    this.activeObstacles = solids;
     this.collisionSystem.setSolids(solids);
     this.lightBeamSystem.setObstacles(solids);
   }
@@ -326,6 +340,7 @@ class FresnelPeriscopeGame {
       this.nearbyPrism ? this.nearbyPrism.id : null,
       stateName === GAME_STATES.PLAYING
     );
+    renderSentries(ctx, this.sentries);
     renderPlayer(ctx, this.player);
     this.scene.renderForeground(ctx);
   }
@@ -402,7 +417,23 @@ class FresnelPeriscopeGame {
         const postBounds = this.player.getBounds();
         this.#updateNearbyInteractables(postBounds);
 
-        this.levelCompletion.evaluate(postBounds, this.exits, this.watchSeconds);
+        for (const sentry of this.sentries) {
+          sentry.update(dt, {
+            playerBounds: postBounds,
+            collisionSystem: this.collisionSystem,
+            obstacles: this.activeObstacles,
+            onCapture: () => {
+              this.stateManager.transition(GAME_STATES.GAME_OVER);
+            },
+          });
+          if (this.stateManager.getState() !== GAME_STATES.PLAYING) {
+            break;
+          }
+        }
+
+        if (this.stateManager.getState() === GAME_STATES.PLAYING) {
+          this.levelCompletion.evaluate(postBounds, this.exits, this.watchSeconds);
+        }
 
         this.ui.updateWatchTimer(this.watchSeconds);
         this.ui.updateDevInput(
