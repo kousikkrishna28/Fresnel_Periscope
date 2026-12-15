@@ -1,14 +1,14 @@
 :root {
-  --bg-abyss: #04070c;
-  --bg-slate: #0b141e;
-  --surface-glass: rgba(7, 13, 20, 0.72);
-  --border-brass: rgba(212, 160, 84, 0.36);
-  --border-brass-strong: rgba(236, 186, 108, 0.78);
-  --text-primary: #e4ebf0;
-  --text-muted: #8fa1b2;
-  --accent-amber: #e2a74f;
-  --accent-amber-glow: rgba(226, 167, 79, 0.32);
-  --accent-seafoam: #7ea3a8;
+  --bg-abyss: #07111F;
+  --bg-slate: #102A43;
+  --surface-glass: rgba(7, 17, 31, 0.78);
+  --border-brass: rgba(245, 199, 106, 0.36);
+  --border-brass-strong: rgba(245, 199, 106, 0.78);
+  --text-primary: #e8eef3;
+  --text-muted: #A9BAC8;
+  --accent-amber: #F5C76A;
+  --accent-amber-glow: rgba(245, 199, 106, 0.32);
+  --accent-seafoam: #36D6E7;
   --font-display: "Georgia", "Times New Roman", serif;
   --font-mono: "Consolas", "Courier New", monospace;
 }
@@ -36,17 +36,22 @@ body {
 
 .game-container {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100dvh;
   min-height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, var(--bg-slate) 0%, var(--bg-abyss) 85%);
+  background: radial-gradient(circle at 50% 45%, #0c1d30 0%, var(--bg-abyss) 82%);
 }
 
 .game-canvas {
   display: block;
-  width: 100%;
-  height: 100%;
+  flex-shrink: 0;
+  background-color: var(--bg-abyss);
+  box-shadow: 0 0 48px rgba(0, 0, 0, 0.85);
+  outline: 1px solid rgba(169, 186, 200, 0.14);
 }
 
 .atmosphere-vignette {
