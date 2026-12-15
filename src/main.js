@@ -9,15 +9,17 @@ import { Viewport, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './core/viewport.js';
 import { GameLoop } from './core/loop.js';
 import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
-import { CollisionSystem } from './systems/collisionSystem.js';
+import { CollisionSystem, rectsOverlap } from './systems/collisionSystem.js';
 import { LightBeamSystem } from './systems/lightBeamSystem.js';
 import { PuzzleSystem } from './systems/puzzleSystem.js';
 import { PathRecorder } from './systems/pathRecorder.js';
 import { SeaFogSystem } from './systems/seaFogSystem.js';
+import { GameTimer } from './systems/gameTimer.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { Shadow } from './entities/shadow.js';
+import { SENTRY_STATES } from './entities/sentry.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
 import {
@@ -30,6 +32,12 @@ import {
 } from './render/entityRenderer.js';
 import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
 import { renderSeaFog } from './render/fogRenderer.js';
+import { HUD, resolveInteractionPrompt } from './ui/hud.js';
+import {
+  NotificationSystem,
+  NOTIFICATION_PRIORITIES,
+  NOTIFICATION_TYPES,
+} from './ui/notificationSystem.js';
 import { UIManager } from './ui/uiManager.js';
 
 class FresnelPeriscopeGame {
@@ -52,7 +60,12 @@ class FresnelPeriscopeGame {
     this.activeObstacles = [];
     this.nearbyDoor = null;
     this.nearbyPrism = null;
+    this.nearbyExit = null;
     this.selectedPrism = null;
+    this.isResetting = false;
+    this.prevSentryStates = new Map();
+    this.prevShadowWarnLevel = 0;
+    this.prevObjectiveText = '';
 
     this.scene = new LighthouseScene();
     this.scene.setMap(this.gameMap);
@@ -69,7 +82,42 @@ class FresnelPeriscopeGame {
     this.lightBeamSystem.setReceivers(this.receivers);
     this.lightBeamSystem.setFogSystem(this.seaFogSystem);
 
-    this.puzzleSystem = new PuzzleSystem();
+    this.hud = new HUD();
+    this.notifications = new NotificationSystem({ maxVisible: 3 });
+    this.gameTimer = new GameTimer({
+      ...(this.gameMap.timerConfig ?? {}),
+      onExpire: () => {
+        if (this.stateManager.getState() === GAME_STATES.PLAYING) {
+          this.stateManager.transition(GAME_STATES.GAME_OVER);
+        }
+      },
+    });
+
+    this.puzzleSystem = new PuzzleSystem({
+      onGroupSolved: (group) => {
+        if (this.isResetting) {
+          return;
+        }
+        this.notifications.notify({
+          text: `Circuit aligned: ${group.label}`,
+          type: NOTIFICATION_TYPES.PUZZLE,
+          tone: 'success',
+          priority: NOTIFICATION_PRIORITIES.HIGH,
+          duration: 3.0,
+          dedupeKey: `puzzle-${group.id}`,
+        });
+        if (group.targetExitIds.length > 0) {
+          this.notifications.notify({
+            text: 'Exit unsealed: Upper Deck Stairwell active',
+            type: NOTIFICATION_TYPES.EXIT,
+            tone: 'gold',
+            priority: NOTIFICATION_PRIORITIES.CRITICAL,
+            duration: 3.4,
+            dedupeKey: 'exit-unlocked',
+          });
+        }
+      },
+    });
     this.puzzleSystem.setGroups(this.gameMap.puzzleGroups);
     this.player = new Player({
       spawnX: this.gameMap.spawn.x,
@@ -96,7 +144,19 @@ class FresnelPeriscopeGame {
 
     this.stateManager = new StateManager({
       onStateChange: (nextState) => {
+        if (nextState === GAME_STATES.PAUSED) {
+          this.gameTimer.pause();
+        } else if (
+          nextState === GAME_STATES.GAME_OVER ||
+          nextState === GAME_STATES.VICTORY ||
+          nextState === GAME_STATES.MAIN_MENU
+        ) {
+          this.gameTimer.stop();
+        }
+
+        this.watchSeconds = this.gameTimer.getDisplaySeconds();
         this.input?.clearHeldInputs();
+        this.hud.setGameState(nextState);
         this.ui?.showState(nextState, {
           watchSeconds: this.watchSeconds,
           levelName: this.gameMap.name,
@@ -200,7 +260,11 @@ class FresnelPeriscopeGame {
   }
 
   #resetLevelRun() {
-    this.watchSeconds = 0;
+    this.isResetting = true;
+    this.gameTimer.reset(this.gameMap.timerConfig ?? {});
+    this.watchSeconds = this.gameTimer.getDisplaySeconds();
+    this.notifications.clear();
+    this.hud.clearNotifications();
     this.scene.reset();
     this.player.reset();
 
@@ -219,18 +283,21 @@ class FresnelPeriscopeGame {
     for (const source of this.lightSources) {
       source.reset();
     }
+    this.prevSentryStates.clear();
     for (const sentry of this.sentries) {
       sentry.reset();
+      this.prevSentryStates.set(sentry.id, sentry.state);
     }
 
     this.pathRecorder.reset();
     this.pathRecorder.record(0, this.player);
     this.shadow.reset({ x: this.player.x, y: this.player.y });
+    this.prevShadowWarnLevel = 0;
     this.seaFogSystem.reset();
-    this.ui.updateShadowWarning(0);
 
     this.nearbyDoor = null;
     this.nearbyPrism = null;
+    this.nearbyExit = null;
     this.selectedPrism = null;
 
     this.puzzleSystem.reset();
@@ -249,6 +316,80 @@ class FresnelPeriscopeGame {
     }
     this.lightBeamSystem.recalculate();
     this.#evaluatePuzzles();
+    this.prevObjectiveText = this.#resolveObjectiveText(this.puzzleSystem.getSummary()[0] ?? null);
+    this.#syncHUD();
+    this.isResetting = false;
+  }
+
+  #resolveObjectiveText(primaryGroup) {
+    if (primaryGroup?.isSolved) {
+      return 'Reach the unsealed Upper Deck Stairwell exit';
+    }
+    const active = primaryGroup?.activeCount ?? 0;
+    const total = primaryGroup?.totalCount ?? 1;
+    return `Align optical beacons (${active}/${total}) to unseal stairwell`;
+  }
+
+  #resolveGameplayStatus(primaryGroup) {
+    let anyAlert = false;
+    let anySearch = false;
+    for (const sentry of this.sentries) {
+      if (sentry.state === SENTRY_STATES.ALERT) {
+        anyAlert = true;
+        break;
+      }
+      if (sentry.state === SENTRY_STATES.SEARCH) {
+        anySearch = true;
+      }
+    }
+
+    if (anyAlert) {
+      return { text: 'SENTRY ALERT', tone: 'danger' };
+    }
+    if (anySearch) {
+      return { text: 'SENTRY SEARCH', tone: 'warning' };
+    }
+    if (primaryGroup?.isSolved) {
+      return { text: 'EXIT UNSEALED', tone: 'cyan' };
+    }
+    return { text: 'EXPLORING', tone: 'info' };
+  }
+
+  #syncHUD() {
+    const primaryGroup = this.puzzleSystem.getSummary()[0] ?? null;
+    const objectiveText = this.#resolveObjectiveText(primaryGroup);
+
+    if (!this.isResetting && this.prevObjectiveText && objectiveText !== this.prevObjectiveText) {
+      this.notifications.notify({
+        text: `Objective: ${objectiveText}`,
+        type: NOTIFICATION_TYPES.OBJECTIVE,
+        tone: 'gold',
+        priority: NOTIFICATION_PRIORITIES.NORMAL,
+        duration: 2.8,
+        dedupeKey: 'objective-update',
+      });
+    }
+    this.prevObjectiveText = objectiveText;
+
+    const playerBounds = this.player.getBounds();
+    const prompt = resolveInteractionPrompt({
+      nearbyDoor: this.nearbyDoor,
+      nearbyPrism: this.nearbyPrism,
+      nearbyExit: this.nearbyExit,
+      playerBounds,
+    });
+
+    this.hud.render({
+      levelNumber: this.gameMap.levelNumber,
+      levelName: this.gameMap.name,
+      timer: this.gameTimer.getSnapshot(),
+      puzzleSummary: primaryGroup,
+      objectiveText,
+      status: this.#resolveGameplayStatus(primaryGroup),
+      shadowWarningLevel: this.shadow.warningLevel,
+      prompt,
+      notifications: this.notifications.getVisible(),
+    });
   }
 
   #evaluatePuzzles() {
@@ -256,8 +397,6 @@ class FresnelPeriscopeGame {
       exits: this.exits,
       doors: this.doors,
     });
-    const primaryGroup = this.puzzleSystem.getSummary()[0] ?? null;
-    this.ui.updatePuzzleStatus(primaryGroup);
   }
 
   #syncColliders() {
@@ -321,6 +460,27 @@ class FresnelPeriscopeGame {
       this.nearbyDoor = closestDoor;
       this.nearbyPrism = closestPrism;
     }
+
+    let closestActiveExit = null;
+    const exitPad = 32;
+    for (const exit of this.exits) {
+      if (!exit.active) {
+        continue;
+      }
+      const b = exit.getBounds();
+      if (
+        rectsOverlap(playerBounds, {
+          x: b.x - exitPad,
+          y: b.y - exitPad,
+          width: b.width + exitPad * 2,
+          height: b.height + exitPad * 2,
+        })
+      ) {
+        closestActiveExit = exit;
+        break;
+      }
+    }
+    this.nearbyExit = closestActiveExit;
   }
 
   #interactWithPrism(prism, playerBounds) {
@@ -396,9 +556,12 @@ class FresnelPeriscopeGame {
           if (this.input) {
             this.input.mouse.lastClick = null;
           }
+        } else {
+          this.gameTimer.resume();
         }
         this.#updateNearbyInteractables(this.player.getBounds());
-        this.ui.updateWatchTimer(this.watchSeconds);
+        this.watchSeconds = this.gameTimer.getDisplaySeconds();
+        this.#syncHUD();
         this.ui.updateDevInput(
           this.input?.getSnapshot(),
           this.player.getSnapshot(),
@@ -406,7 +569,13 @@ class FresnelPeriscopeGame {
         );
       },
       update: (dt) => {
-        this.watchSeconds += dt;
+        const expired = this.gameTimer.update(dt);
+        this.watchSeconds = this.gameTimer.getDisplaySeconds();
+        if (expired || this.stateManager.getState() !== GAME_STATES.PLAYING) {
+          return;
+        }
+
+        this.notifications.update(dt);
         this.scene.update(dt);
 
         const preBounds = this.player.getBounds();
@@ -416,6 +585,23 @@ class FresnelPeriscopeGame {
         if (this.nearbyDoor && this.input.isKeyPressed(this.nearbyDoor.interactKey)) {
           if (this.nearbyDoor.toggle(preBounds)) {
             this.#syncColliders();
+            this.notifications.notify({
+              text: `${this.nearbyDoor.label} ${this.nearbyDoor.isOpen ? 'opened' : 'closed'}`,
+              type: NOTIFICATION_TYPES.DOOR,
+              tone: 'cyan',
+              priority: NOTIFICATION_PRIORITIES.LOW,
+              duration: 2.0,
+              dedupeKey: `door-${this.nearbyDoor.id}`,
+            });
+          } else if (this.nearbyDoor.locked) {
+            this.notifications.notify({
+              text: `${this.nearbyDoor.label} locked — align optical circuit`,
+              type: NOTIFICATION_TYPES.DOOR,
+              tone: 'warning',
+              priority: NOTIFICATION_PRIORITIES.NORMAL,
+              duration: 2.2,
+              dedupeKey: `door-${this.nearbyDoor.id}`,
+            });
           }
         } else if (this.nearbyPrism && this.input.isKeyPressed(this.nearbyPrism.interactKey)) {
           this.#interactWithPrism(this.nearbyPrism, preBounds);
@@ -451,7 +637,22 @@ class FresnelPeriscopeGame {
             this.stateManager.transition(GAME_STATES.GAME_OVER);
           },
         });
-        this.ui.updateShadowWarning(this.shadow.warningLevel);
+
+        const curShadowWarn = this.shadow.warningLevel;
+        if ((this.prevShadowWarnLevel <= 0 && curShadowWarn > 0) || (this.prevShadowWarnLevel <= 0.55 && curShadowWarn > 0.55)) {
+          this.notifications.notify({
+            text:
+              curShadowWarn > 0.55
+                ? 'Following Shadow dangerously close!'
+                : 'Following Shadow approaching — keep moving',
+            type: NOTIFICATION_TYPES.SHADOW,
+            tone: 'danger',
+            priority: NOTIFICATION_PRIORITIES.HIGH,
+            duration: 2.2,
+            dedupeKey: 'shadow-proximity',
+          });
+        }
+        this.prevShadowWarnLevel = curShadowWarn;
 
         if (this.stateManager.getState() === GAME_STATES.PLAYING) {
           for (const sentry of this.sentries) {
@@ -463,6 +664,34 @@ class FresnelPeriscopeGame {
                 this.stateManager.transition(GAME_STATES.GAME_OVER);
               },
             });
+
+            const prevSState = this.prevSentryStates.get(sentry.id);
+            if (sentry.state !== prevSState) {
+              if (sentry.state === SENTRY_STATES.ALERT) {
+                this.notifications.notify({
+                  text: `Sentry alert: ${sentry.label} spotted movement`,
+                  type: NOTIFICATION_TYPES.SENTRY,
+                  tone: 'danger',
+                  priority: NOTIFICATION_PRIORITIES.HIGH,
+                  duration: 2.8,
+                  dedupeKey: `sentry-${sentry.id}`,
+                });
+              } else if (
+                sentry.state === SENTRY_STATES.SEARCH &&
+                prevSState === SENTRY_STATES.ALERT
+              ) {
+                this.notifications.notify({
+                  text: `${sentry.label} inspecting last seen position`,
+                  type: NOTIFICATION_TYPES.SENTRY,
+                  tone: 'warning',
+                  priority: NOTIFICATION_PRIORITIES.NORMAL,
+                  duration: 2.2,
+                  dedupeKey: `sentry-${sentry.id}`,
+                });
+              }
+              this.prevSentryStates.set(sentry.id, sentry.state);
+            }
+
             if (this.stateManager.getState() !== GAME_STATES.PLAYING) {
               break;
             }
@@ -473,7 +702,7 @@ class FresnelPeriscopeGame {
           this.levelCompletion.evaluate(postBounds, this.exits, this.watchSeconds);
         }
 
-        this.ui.updateWatchTimer(this.watchSeconds);
+        this.#syncHUD();
         this.ui.updateDevInput(
           this.input?.getSnapshot(),
           this.player.getSnapshot(),

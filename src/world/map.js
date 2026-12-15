@@ -30,8 +30,13 @@ import { FogBand } from '../systems/seaFogSystem.js';
  */
 export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
   id: 'lighthouse-ground-deck',
+  levelNumber: 1,
   name: 'DECK 01 // LIGHTHOUSE INTERIOR',
   completionMessage: 'Upper stairwell reached. Ascent to the next deck awaits.',
+  timer: {
+    mode: 'countup',
+    durationSeconds: 0,
+  },
   tileSize: 40,
   spawn: {
     col: 4.0,
@@ -422,8 +427,10 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
 
   return {
     id: mapData.id,
+    levelNumber: mapData.levelNumber ?? 1,
     name: mapData.name,
     completionMessage: mapData.completionMessage ?? '',
+    timerConfig: mapData.timer ?? { mode: 'countup', durationSeconds: 0 },
     tileMap,
     spawn,
     colliders: tileMap.extractColliders(),

@@ -59,39 +59,73 @@
         hidden
       >
         <header class="hud-top-bar">
-          <div class="hud-pill">
-            <span class="hud-indicator" aria-hidden="true"></span>
-            <span class="hud-label">WATCH ACTIVE</span>
-            <span id="hud-timer" class="hud-timer" aria-label="Elapsed watch time">00:00</span>
-            <span id="hud-puzzle-status" class="hud-puzzle-status" aria-label="Optical puzzle status">
-              BEACONS: 0/1
-            </span>
-            <span
-              id="hud-shadow-warning"
-              class="hud-shadow-warning"
-              aria-live="polite"
-              hidden
-            >
-              ECHO NEAR
-            </span>
+          <div class="hud-left-cluster">
+            <div class="hud-pill">
+              <span class="hud-indicator" aria-hidden="true"></span>
+              <span id="hud-level-badge" class="hud-label">LVL 01 // DECK 01</span>
+              <span id="hud-timer-label" class="hud-timer-label">WATCH</span>
+              <span id="hud-timer" class="hud-timer" aria-label="Level timer">00:00</span>
+              <span id="hud-puzzle-status" class="hud-puzzle-status" aria-label="Optical puzzle status">
+                RECEIVERS: 0/1
+              </span>
+              <span id="hud-gameplay-status" class="hud-status-badge" data-tone="info">
+                EXPLORING
+              </span>
+              <span
+                id="hud-shadow-warning"
+                class="hud-shadow-warning"
+                aria-live="polite"
+                hidden
+              >
+                ECHO NEAR
+              </span>
+            </div>
+
+            <div class="hud-objective-bar" aria-live="polite">
+              <span class="hud-objective-tag">OBJECTIVE</span>
+              <span id="hud-objective-text" class="hud-objective-text">
+                Align optical beacons (0/1) to unseal stairwell
+              </span>
+            </div>
           </div>
 
-          <button id="btn-pause" class="hud-btn" type="button">
-            PAUSE [ESC]
-          </button>
+          <div class="hud-right-cluster">
+            <button id="btn-pause" class="hud-btn" type="button">
+              PAUSE [ESC]
+            </button>
+            <div
+              id="hud-notifications"
+              class="hud-notifications"
+              aria-live="polite"
+              aria-label="Status notifications"
+            ></div>
+          </div>
         </header>
 
-        <!-- Temporary Phase 05/06 dev-only access and input telemetry -->
-        <aside class="dev-test-bar" aria-label="Temporary state and input testing controls">
-          <span class="dev-tag">DEV TEST</span>
-          <span id="dev-input-readout" class="dev-input-readout">KEYS: — | MOUSE: 0, 0</span>
-          <button id="btn-dev-gameover" class="dev-btn dev-btn--danger" type="button">
-            GAME OVER [F8]
-          </button>
-          <button id="btn-dev-victory" class="dev-btn dev-btn--accent" type="button">
-            VICTORY [F9]
-          </button>
-        </aside>
+        <div class="hud-bottom-bar">
+          <div
+            id="hud-interaction-prompt"
+            class="hud-interaction-prompt"
+            data-tone="gold"
+            aria-live="polite"
+            hidden
+          >
+            <kbd id="hud-prompt-key" class="hud-prompt-key">E</kbd>
+            <span id="hud-prompt-text" class="hud-prompt-text">Interact</span>
+          </div>
+
+          <!-- Temporary Phase 05/06 dev-only access and input telemetry -->
+          <aside class="dev-test-bar" aria-label="Temporary state and input testing controls">
+            <span class="dev-tag">DEV TEST</span>
+            <span id="dev-input-readout" class="dev-input-readout">KEYS: — | MOUSE: 0, 0</span>
+            <button id="btn-dev-gameover" class="dev-btn dev-btn--danger" type="button">
+              GAME OVER [F8]
+            </button>
+            <button id="btn-dev-victory" class="dev-btn dev-btn--accent" type="button">
+              VICTORY [F9]
+            </button>
+          </aside>
+        </div>
       </section>
 
       <!-- 3. PAUSED -->

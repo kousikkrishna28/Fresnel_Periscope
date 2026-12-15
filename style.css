@@ -320,18 +320,37 @@ body {
 
 .hud-top-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  pointer-events: auto;
+  pointer-events: none;
+}
+
+.hud-left-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.42rem;
+  min-width: 0;
+  max-width: min(100%, 56rem);
+}
+
+.hud-right-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  max-width: min(46vw, 22rem);
 }
 
 .hud-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.85rem;
+  flex-wrap: wrap;
+  gap: 0.52rem;
+  padding: 0.45rem 0.8rem;
   background: var(--surface-glass);
   border: 1px solid var(--border-brass);
   backdrop-filter: blur(6px);
@@ -347,24 +366,31 @@ body {
 }
 
 .hud-label {
-  font-size: clamp(0.68rem, 1.8vw, 0.78rem);
-  letter-spacing: 0.14em;
+  font-size: clamp(0.64rem, 1.5vw, 0.75rem);
+  letter-spacing: 0.12em;
   color: var(--text-primary);
 }
 
-.hud-timer {
-  padding-left: 0.5rem;
+.hud-timer-label {
+  padding-left: 0.48rem;
   border-left: 1px solid rgba(169, 186, 200, 0.28);
-  font-size: clamp(0.72rem, 1.8vw, 0.84rem);
+  font-size: clamp(0.6rem, 1.3vw, 0.68rem);
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.hud-timer {
+  font-size: clamp(0.72rem, 1.6vw, 0.84rem);
+  font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--accent-amber);
 }
 
 .hud-puzzle-status {
-  padding-left: 0.5rem;
+  padding-left: 0.48rem;
   border-left: 1px solid rgba(169, 186, 200, 0.28);
-  font-size: clamp(0.68rem, 1.6vw, 0.78rem);
-  letter-spacing: 0.12em;
+  font-size: clamp(0.64rem, 1.4vw, 0.75rem);
+  letter-spacing: 0.11em;
   color: var(--text-muted);
 }
 
@@ -372,18 +398,152 @@ body {
   color: var(--accent-cyan);
 }
 
-.hud-shadow-warning {
-  padding-left: 0.5rem;
-  border-left: 1px solid rgba(224, 82, 82, 0.45);
-  font-size: clamp(0.68rem, 1.6vw, 0.78rem);
+.hud-status-badge {
+  padding: 0.12rem 0.45rem;
+  border-left: 1px solid rgba(169, 186, 200, 0.28);
+  font-size: clamp(0.62rem, 1.3vw, 0.72rem);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.hud-status-badge[data-tone="cyan"] {
+  color: var(--accent-cyan);
+}
+
+.hud-status-badge[data-tone="gold"] {
+  color: var(--accent-amber);
+}
+
+.hud-status-badge[data-tone="warning"] {
+  color: var(--accent-amber);
+}
+
+.hud-status-badge[data-tone="danger"] {
   color: var(--accent-danger);
-  animation: pulse-beacon 0.9s ease-in-out infinite;
+}
+
+.hud-shadow-warning {
+  padding-left: 0.48rem;
+  border-left: 1px solid rgba(224, 82, 82, 0.45);
+  font-size: clamp(0.64rem, 1.4vw, 0.74rem);
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: var(--accent-danger);
 }
 
 .hud-shadow-warning[hidden] {
   display: none;
+}
+
+.hud-objective-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.34rem 0.72rem;
+  background: rgba(7, 17, 31, 0.8);
+  border: 1px solid rgba(54, 214, 231, 0.28);
+  backdrop-filter: blur(5px);
+}
+
+.hud-objective-tag {
+  font-size: clamp(0.58rem, 1.2vw, 0.66rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent-cyan);
+}
+
+.hud-objective-text {
+  font-size: clamp(0.64rem, 1.35vw, 0.74rem);
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.hud-notifications {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.36rem;
+  width: 100%;
+  pointer-events: none;
+}
+
+.hud-notification {
+  padding: 0.42rem 0.72rem;
+  background: rgba(7, 17, 31, 0.88);
+  border: 1px solid rgba(169, 186, 200, 0.32);
+  border-left: 3px solid var(--text-muted);
+  font-size: clamp(0.64rem, 1.3vw, 0.74rem);
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  text-align: right;
+  backdrop-filter: blur(6px);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.hud-notification[data-tone="cyan"] {
+  border-left-color: var(--accent-cyan);
+  color: #daf8fc;
+}
+
+.hud-notification[data-tone="gold"],
+.hud-notification[data-tone="success"] {
+  border-left-color: var(--accent-amber);
+  color: #fff2d6;
+}
+
+.hud-notification[data-tone="warning"] {
+  border-left-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.hud-notification[data-tone="danger"] {
+  border-left-color: var(--accent-danger);
+  color: #ffd8d8;
+}
+
+.hud-bottom-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  pointer-events: none;
+}
+
+.hud-interaction-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.44rem 0.8rem;
+  background: rgba(7, 17, 31, 0.88);
+  border: 1px solid var(--border-brass);
+  font-size: clamp(0.68rem, 1.5vw, 0.78rem);
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  backdrop-filter: blur(6px);
+}
+
+.hud-interaction-prompt[hidden] {
+  display: none;
+}
+
+.hud-interaction-prompt[data-tone="cyan"] {
+  border-color: rgba(54, 214, 231, 0.6);
+}
+
+.hud-interaction-prompt[data-tone="warning"] {
+  border-color: rgba(224, 82, 82, 0.65);
+}
+
+.hud-prompt-key {
+  padding: 0.12rem 0.45rem;
+  background: rgba(16, 42, 67, 0.85);
+  border: 1px solid var(--border-brass-strong);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-amber);
 }
 
 .hud-btn {
@@ -397,6 +557,7 @@ body {
   background: var(--surface-glass);
   border: 1px solid var(--border-brass);
   cursor: pointer;
+  pointer-events: auto;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
@@ -408,6 +569,7 @@ body {
 }
 
 .dev-test-bar {
+  margin-left: auto;
   align-self: flex-end;
   display: inline-flex;
   align-items: center;
@@ -535,6 +697,25 @@ body {
 }
 
 @media (max-width: 640px) {
+  .hud-top-bar {
+    flex-wrap: wrap;
+  }
+
+  .hud-right-cluster {
+    max-width: 100%;
+    align-items: flex-end;
+    margin-left: auto;
+  }
+
+  .hud-bottom-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dev-test-bar {
+    align-self: stretch;
+  }
+
   .panel-card {
     gap: 0.85rem;
     padding: 1.3rem 1rem;
