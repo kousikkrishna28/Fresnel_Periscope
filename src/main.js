@@ -11,12 +11,18 @@ import { StateManager, GAME_STATES } from './core/stateManager.js';
 import { InputManager } from './core/inputManager.js';
 import { CollisionSystem } from './systems/collisionSystem.js';
 import { LightBeamSystem } from './systems/lightBeamSystem.js';
+import { PuzzleSystem } from './systems/puzzleSystem.js';
 import { LevelCompletionManager } from './systems/levelCompletion.js';
 import { createGameMap, LIGHTHOUSE_INTERIOR_MAP } from './world/map.js';
 import { Player } from './entities/player.js';
 import { LighthouseScene } from './render/lighthouseScene.js';
 import { renderPlayer } from './render/playerRenderer.js';
-import { renderDoors, renderExits, renderPrisms } from './render/entityRenderer.js';
+import {
+  renderDoors,
+  renderExits,
+  renderPrisms,
+  renderReceivers,
+} from './render/entityRenderer.js';
 import { renderLightSources, renderLightBeams } from './render/beamRenderer.js';
 import { UIManager } from './ui/uiManager.js';
 
@@ -34,6 +40,7 @@ class FresnelPeriscopeGame {
     this.doors = this.gameMap.doors;
     this.exits = this.gameMap.exits;
     this.prisms = this.gameMap.prisms;
+    this.receivers = this.gameMap.receivers;
     this.lightSources = this.gameMap.lightSources;
     this.nearbyDoor = null;
     this.nearbyPrism = null;
@@ -50,6 +57,10 @@ class FresnelPeriscopeGame {
     });
     this.lightBeamSystem.setSources(this.lightSources);
     this.lightBeamSystem.setPrisms(this.prisms);
+    this.lightBeamSystem.setReceivers(this.receivers);
+
+    this.puzzleSystem = new PuzzleSystem();
+    this.puzzleSystem.setGroups(this.gameMap.puzzleGroups);
     this.player = new Player({
       spawnX: this.gameMap.spawn.x,
       spawnY: this.gameMap.spawn.y,
@@ -183,6 +194,9 @@ class FresnelPeriscopeGame {
     for (const prism of this.prisms) {
       prism.reset();
     }
+    for (const receiver of this.receivers) {
+      receiver.reset();
+    }
     for (const source of this.lightSources) {
       source.reset();
     }
@@ -191,6 +205,7 @@ class FresnelPeriscopeGame {
     this.nearbyPrism = null;
     this.selectedPrism = null;
 
+    this.puzzleSystem.reset();
     this.levelCompletion.reset({
       levelId: this.gameMap.id,
       levelName: this.gameMap.name,
@@ -198,6 +213,16 @@ class FresnelPeriscopeGame {
     });
     this.#syncColliders();
     this.lightBeamSystem.recalculate();
+    this.#evaluatePuzzles();
+  }
+
+  #evaluatePuzzles() {
+    this.puzzleSystem.evaluate(this.receivers, {
+      exits: this.exits,
+      doors: this.doors,
+    });
+    const primaryGroup = this.puzzleSystem.getSummary()[0] ?? null;
+    this.ui.updatePuzzleStatus(primaryGroup);
   }
 
   #syncColliders() {
@@ -294,6 +319,7 @@ class FresnelPeriscopeGame {
     );
     renderLightSources(ctx, this.lightSources, this.scene.elapsed);
     renderLightBeams(ctx, this.lightBeamSystem.getSegments(), this.scene.elapsed);
+    renderReceivers(ctx, this.receivers);
     renderPrisms(
       ctx,
       this.prisms,
@@ -362,9 +388,14 @@ class FresnelPeriscopeGame {
         for (const prism of this.prisms) {
           prism.update(dt);
         }
+        for (const receiver of this.receivers) {
+          receiver.update(dt);
+        }
 
-        // Recalculate beam paths only when dirty (prism rotated / door toggled)
-        this.lightBeamSystem.update();
+        // Recalculate beams only when dirty, then re-evaluate optical puzzle state
+        if (this.lightBeamSystem.update()) {
+          this.#evaluatePuzzles();
+        }
 
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
 

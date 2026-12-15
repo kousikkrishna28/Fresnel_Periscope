@@ -51,6 +51,7 @@ export class UIManager {
     ]);
 
     this.hudTimer = document.getElementById('hud-timer');
+    this.hudPuzzleStatus = document.getElementById('hud-puzzle-status');
     this.pausedTimer = document.getElementById('paused-timer');
     this.victoryTimer = document.getElementById('victory-timer');
     this.victoryLevelName = document.getElementById('victory-level-name');
@@ -165,6 +166,22 @@ export class UIManager {
     } else if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+  }
+
+  /**
+   * Update optical beacon receiver puzzle progress on the HUD.
+   * @param {{ activeCount: number, totalCount: number, isSolved: boolean } | null} groupSummary
+   */
+  updatePuzzleStatus(groupSummary) {
+    if (!this.hudPuzzleStatus || !groupSummary) {
+      return;
+    }
+
+    const label = groupSummary.isSolved
+      ? `BEACONS: ${groupSummary.activeCount}/${groupSummary.totalCount} (UNLOCKED)`
+      : `BEACONS: ${groupSummary.activeCount}/${groupSummary.totalCount}`;
+    this.hudPuzzleStatus.textContent = label;
+    this.hudPuzzleStatus.classList.toggle('is-solved', Boolean(groupSummary.isSolved));
   }
 
   /**

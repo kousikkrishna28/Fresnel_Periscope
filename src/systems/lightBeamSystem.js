@@ -174,9 +174,11 @@ export class LightBeamSystem {
     this.sources = [];
     this.obstacles = [];
     this.prisms = [];
+    this.receivers = [];
 
     this.segments = [];
     this.hitPrismIds = new Set();
+    this.hitReceiverIds = new Set();
     this.recalculationCount = 0;
     this.dirty = true;
   }
@@ -193,6 +195,11 @@ export class LightBeamSystem {
 
   setPrisms(prisms) {
     this.prisms = Array.isArray(prisms) ? prisms : [];
+    this.dirty = true;
+  }
+
+  setReceivers(receivers) {
+    this.receivers = Array.isArray(receivers) ? receivers : [];
     this.dirty = true;
   }
 
@@ -219,12 +226,21 @@ export class LightBeamSystem {
   recalculate() {
     this.segments = [];
     this.hitPrismIds.clear();
+    this.hitReceiverIds.clear();
 
     for (const source of this.sources) {
       if (!source || !source.active) {
         continue;
       }
       this.#traceSource(source);
+    }
+
+    // Update all receivers after tracing every active beam source
+    for (const receiver of this.receivers) {
+      if (!receiver || typeof receiver.setIlluminated !== 'function') {
+        continue;
+      }
+      receiver.setIlluminated(this.hitReceiverIds.has(receiver.id));
     }
 
     this.recalculationCount += 1;
@@ -253,6 +269,7 @@ export class LightBeamSystem {
       let closestDist = worldLimit;
       let hitKind = 'edge';
       let hitPrism = null;
+      let hitReceiver = null;
 
       // 1. Check solid walls, obstacles, and closed doors
       for (const rect of this.obstacles) {
@@ -263,7 +280,28 @@ export class LightBeamSystem {
         }
       }
 
-      // 2. Check active unvisited prisms (never re-process a prism in the same beam)
+      // 2. Check Beacon Receivers (validates active AABB intersection; blocks further ray travel)
+      for (const receiver of this.receivers) {
+        if (!this.#isValidReceiver(receiver)) {
+          continue;
+        }
+        const bounds = receiver.getBounds();
+        const hitT = intersectRayAABB(ox, oy, dir.x, dir.y, bounds, closestDist);
+        if (hitT === null) {
+          continue;
+        }
+        const centerDist = Math.max(
+          hitT,
+          (receiver.x - ox) * dir.x + (receiver.y - oy) * dir.y
+        );
+        if (centerDist > 0.5 && centerDist < closestDist) {
+          closestDist = centerDist;
+          hitKind = 'receiver';
+          hitReceiver = receiver;
+        }
+      }
+
+      // 3. Check active unvisited prisms (never re-process a prism in the same beam)
       for (const prism of this.prisms) {
         if (!this.#isValidActivePrism(prism)) {
           continue;
@@ -294,11 +332,19 @@ export class LightBeamSystem {
           closestDist = centerDist;
           hitKind = 'prism';
           hitPrism = prism;
+          hitReceiver = null;
         }
       }
 
-      const endX = hitKind === 'prism' && hitPrism ? hitPrism.x : ox + dir.x * closestDist;
-      const endY = hitKind === 'prism' && hitPrism ? hitPrism.y : oy + dir.y * closestDist;
+      let endX = ox + dir.x * closestDist;
+      let endY = oy + dir.y * closestDist;
+      if (hitKind === 'prism' && hitPrism) {
+        endX = hitPrism.x;
+        endY = hitPrism.y;
+      } else if (hitKind === 'receiver' && hitReceiver) {
+        endX = hitReceiver.x;
+        endY = hitReceiver.y;
+      }
 
       this.segments.push({
         sourceId: source.id,
@@ -313,6 +359,13 @@ export class LightBeamSystem {
         color: source.color,
         endType: hitKind,
       });
+
+      if (hitKind === 'receiver' && hitReceiver) {
+        if (hitReceiver.matchesIncomingDirection(dir.x, dir.y)) {
+          this.hitReceiverIds.add(hitReceiver.id);
+        }
+        break;
+      }
 
       if (hitKind !== 'prism' || !hitPrism) {
         break;
@@ -330,6 +383,17 @@ export class LightBeamSystem {
           ? hitPrism.getDirectionVector()
           : getOrientationVector(hitPrism.orientation);
     }
+  }
+
+  #isValidReceiver(receiver) {
+    return (
+      Boolean(receiver) &&
+      typeof receiver.id === 'string' &&
+      typeof receiver.getBounds === 'function' &&
+      typeof receiver.matchesIncomingDirection === 'function' &&
+      Number.isFinite(receiver.x) &&
+      Number.isFinite(receiver.y)
+    );
   }
 
   #isValidActivePrism(prism) {

@@ -186,6 +186,89 @@ export function renderDoors(ctx, doors, nearbyDoorId, showPrompts, blockedByPlay
   }
 }
 
+/**
+ * Render all Beacon Receivers with directional intake apertures and active glow states.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('../entities/beaconReceiver.js').BeaconReceiver[]} receivers
+ */
+export function renderReceivers(ctx, receivers) {
+  for (const receiver of receivers) {
+    const { x, y, width, height, requiredDirection, permanent, active, pulseTime } = receiver;
+    const pulse = 0.72 + 0.28 * Math.sin(pulseTime * 4.5);
+    const halfW = width / 2;
+    const halfH = height / 2;
+    const activeColor = permanent ? PALETTE.cyan : PALETTE.gold;
+    const activeRgb = permanent ? '54, 214, 231' : '245, 199, 106';
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (active) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, width * 0.95);
+      glow.addColorStop(0, `rgba(${activeRgb}, ${(0.55 * pulse).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(7, 17, 31, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, width * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = PALETTE.shadow;
+    ctx.fillRect(-halfW, -halfH, width, height);
+    ctx.fillStyle = PALETTE.deepBlue;
+    ctx.fillRect(-halfW + 2, -halfH + 2, width - 4, height - 4);
+    ctx.strokeStyle = active ? activeColor : PALETTE.fog;
+    ctx.lineWidth = active ? 1.8 : 1.2;
+    ctx.strokeRect(-halfW + 1.5, -halfH + 1.5, width - 3, height - 3);
+
+    if (requiredDirection !== null) {
+      const intakeAngle = ((requiredDirection + 180) * Math.PI) / 180;
+      ctx.save();
+      ctx.rotate(intakeAngle);
+
+      ctx.fillStyle = active ? activeColor : PALETTE.fog;
+      ctx.beginPath();
+      ctx.moveTo(halfW - 2, -8);
+      ctx.lineTo(halfW + 3, -11);
+      ctx.lineTo(halfW + 3, 11);
+      ctx.lineTo(halfW - 2, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = active ? '#FFFFFF' : PALETTE.gold;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(halfW + 7, -4);
+      ctx.lineTo(halfW + 2, 0);
+      ctx.lineTo(halfW + 7, 4);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    ctx.fillStyle = active ? activeColor : '#07111F';
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.min(halfW, halfH) * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = active ? '#FFF5D6' : 'rgba(169, 186, 200, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (active) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
 export function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
   if (w <= 1 || h <= 1) {
     return;

@@ -9,6 +9,7 @@ import { TileMap } from './tileMap.js';
 import { Door } from '../entities/door.js';
 import { ExitZone } from '../entities/exit.js';
 import { Prism } from '../entities/prism.js';
+import { BeaconReceiver } from '../entities/beaconReceiver.js';
 import { LightSource } from '../systems/lightBeamSystem.js';
 
 /**
@@ -133,8 +134,45 @@ export const LIGHTHOUSE_INTERIOR_MAP = Object.freeze({
       row: 1,
       widthTiles: 4,
       heightTiles: 2,
-      active: true,
+      active: false,
       label: 'Upper Deck Stairwell',
+    },
+  ],
+  // Photo-optical beacon receivers (tile coordinates)
+  receivers: [
+    {
+      id: 'receiver-stairwell',
+      col: 26.5,
+      row: 2.8,
+      requiredDirection: 270, // Expects beam traveling Upward (270°)
+      permanent: false,
+      puzzleGroupId: 'stairwell-unlock',
+      label: 'Stairwell Optical Receiver',
+    },
+    {
+      id: 'receiver-entrance-latch',
+      col: 5.5,
+      row: 14.5,
+      requiredDirection: 90, // Expects beam traveling Downward (90°)
+      permanent: true,
+      puzzleGroupId: 'entrance-latch',
+      label: 'Entrance Auxiliary Latch',
+    },
+  ],
+  // Puzzle validation groups
+  puzzleGroups: [
+    {
+      id: 'stairwell-unlock',
+      mode: 'ALL',
+      latchSolved: false,
+      targetExitIds: ['exit-upper-stairwell'],
+      label: 'Upper Stairwell Circuit',
+    },
+    {
+      id: 'entrance-latch',
+      mode: 'ALL',
+      latchSolved: true,
+      label: 'Entrance Auxiliary Latch',
     },
   ],
   // Lighthouse optical beam sources (tile coordinates)
@@ -252,6 +290,15 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
       })
   );
 
+  const receivers = (mapData.receivers ?? []).map(
+    (r) =>
+      new BeaconReceiver({
+        ...r,
+        x: tileMap.originX + r.col * size,
+        y: tileMap.originY + r.row * size,
+      })
+  );
+
   return {
     id: mapData.id,
     name: mapData.name,
@@ -262,6 +309,8 @@ export function createGameMap(mapData = LIGHTHOUSE_INTERIOR_MAP) {
     doors,
     exits,
     prisms,
+    receivers,
+    puzzleGroups: mapData.puzzleGroups ?? [],
     lightSources,
     decorations: mapData.decorations ?? [],
     lights: mapData.lights ?? [],
