@@ -101,7 +101,38 @@ export class LighthouseScene {
     }
 
     this.#drawAnimatedWindowDetails(ctx);
+    this.#drawBeaconSweep(ctx, gameState);
     this.#drawAmbientLights(ctx, gameState);
+  }
+
+  #drawBeaconSweep(ctx, gameState) {
+    const angle = this.elapsed * 0.42;
+    const cx = LOGICAL_WIDTH * 0.5;
+    const cy = -180;
+    const len = 1280;
+    const spread = 0.16;
+    const alpha = gameState === 'PLAYING' ? 0.045 : 0.032;
+
+    const x1 = cx + Math.cos(angle - spread + Math.PI * 0.5) * len;
+    const y1 = cy + Math.sin(angle - spread + Math.PI * 0.5) * len;
+    const x2 = cx + Math.cos(angle + spread + Math.PI * 0.5) * len;
+    const y2 = cy + Math.sin(angle + spread + Math.PI * 0.5) * len;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const sweepGrad = ctx.createRadialGradient(cx, 0, 20, cx, 0, len * 0.85);
+    sweepGrad.addColorStop(0, `rgba(245, 199, 106, ${(alpha * 1.4).toFixed(3)})`);
+    sweepGrad.addColorStop(0.65, `rgba(54, 214, 231, ${alpha.toFixed(3)})`);
+    sweepGrad.addColorStop(1, 'rgba(7, 17, 31, 0)');
+
+    ctx.fillStyle = sweepGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   /**

@@ -229,7 +229,22 @@
           <div class="settings-list">
             <div class="setting-row">
               <div class="setting-header">
-                <label for="slider-music">MUSIC VOLUME</label>
+                <label for="slider-master">MASTER VOLUME</label>
+                <span id="value-master" class="setting-value">85%</span>
+              </div>
+              <input
+                id="slider-master"
+                class="setting-slider"
+                type="range"
+                min="0"
+                max="100"
+                value="85"
+              />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-header">
+                <label for="slider-music">MUSIC / AMBIENCE VOLUME</label>
                 <span id="value-music" class="setting-value">70%</span>
               </div>
               <input
@@ -255,6 +270,18 @@
                 max="100"
                 value="85"
               />
+            </div>
+
+            <div class="setting-row setting-row--inline">
+              <span class="setting-inline-label">AUDIO OUTPUT</span>
+              <button
+                id="btn-mute-toggle"
+                class="hud-btn"
+                type="button"
+                aria-pressed="false"
+              >
+                SOUND: ACTIVE
+              </button>
             </div>
           </div>
 

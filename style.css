@@ -641,6 +641,23 @@ body {
   border: 1px solid rgba(169, 186, 200, 0.2);
 }
 
+.setting-row--inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setting-inline-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+}
+
+.hud-btn[aria-pressed="true"] {
+  border-color: var(--accent-danger);
+  color: #ffd8d8;
+}
+
 .setting-header {
   display: flex;
   justify-content: space-between;

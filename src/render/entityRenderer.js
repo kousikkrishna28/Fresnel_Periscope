@@ -264,6 +264,17 @@ export function renderReceivers(ctx, receivers) {
       ctx.beginPath();
       ctx.arc(0, 0, 3, 0, Math.PI * 2);
       ctx.fill();
+
+      // Rotating harmonic aperture reticle while active
+      ctx.strokeStyle = `rgba(${activeRgb}, 0.72)`;
+      ctx.lineWidth = 1.3;
+      const rot = pulseTime * 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(halfW, halfH) * 0.68, rot, rot + Math.PI * 0.65);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(halfW, halfH) * 0.68, rot + Math.PI, rot + Math.PI * 1.65);
+      ctx.stroke();
     }
 
     // Compact receiver state label below housing

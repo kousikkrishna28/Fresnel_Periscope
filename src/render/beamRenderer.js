@@ -84,6 +84,7 @@ export function renderLightBeams(ctx, segments, elapsed) {
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
   ctx.lineCap = 'round';
+  const beamBreath = 0.88 + 0.12 * Math.sin(elapsed * 4.6);
 
   for (const seg of segments) {
     const palette = BEAM_COLORS[seg.color] ?? BEAM_COLORS.gold;
@@ -92,7 +93,7 @@ export function renderLightBeams(ctx, segments, elapsed) {
     // 1. Subtle wide atmospheric glow (with cyan-mist dispersion shimmer when refracted)
     if (seg.refracted) {
       ctx.strokeStyle = 'rgba(54, 214, 231, 0.28)';
-      ctx.lineWidth = width * 3.4;
+      ctx.lineWidth = width * (3.2 + 0.4 * beamBreath);
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
@@ -100,7 +101,7 @@ export function renderLightBeams(ctx, segments, elapsed) {
     }
 
     ctx.strokeStyle = palette.outer;
-    ctx.lineWidth = width * 2.8;
+    ctx.lineWidth = width * (2.6 + 0.35 * beamBreath);
     ctx.beginPath();
     ctx.moveTo(seg.x1, seg.y1);
     ctx.lineTo(seg.x2, seg.y2);

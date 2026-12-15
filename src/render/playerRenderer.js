@@ -98,10 +98,16 @@ export function renderPlayer(ctx, player) {
   ctx.fillStyle = PLAYER_PALETTE.rim;
   ctx.fillRect(-7, -9, 13, 1.5);
 
-  // Brass surveyor buckle / shoulder clasp
-  ctx.fillStyle = PLAYER_PALETTE.brass;
+  // Brass surveyor buckle / shoulder clasp (subtle lantern glint while moving)
+  ctx.fillStyle = isWalking ? '#FFF2C6' : PLAYER_PALETTE.brass;
   ctx.fillRect(3, -3, 3, 4);
+  ctx.fillStyle = PLAYER_PALETTE.brass;
   ctx.fillRect(-7, 3, 15, 1.5);
+
+  // Subtle scarf tail fluttering softly on walk/idle
+  const scarfWave = isWalking ? Math.sin(phase * 1.5) * 2.2 : Math.sin(player.animTime * 2.1) * 0.9;
+  ctx.fillStyle = PLAYER_PALETTE.coatLight;
+  ctx.fillRect(-10, -8 + scarfWave * 0.4, 3, 5);
 
   // --- Front Arm ---
   ctx.fillStyle = PLAYER_PALETTE.coatLight;

@@ -62,14 +62,20 @@ export class UIManager {
     this.victoryContinueBtn = document.getElementById('btn-continue');
     this.devInputReadout = document.getElementById('dev-input-readout');
 
+    this.masterSlider = document.getElementById('slider-master');
+    this.masterValue = document.getElementById('value-master');
     this.musicSlider = document.getElementById('slider-music');
     this.musicValue = document.getElementById('value-music');
     this.sfxSlider = document.getElementById('slider-sfx');
     this.sfxValue = document.getElementById('value-sfx');
+    this.muteToggleBtn = document.getElementById('btn-mute-toggle');
 
     this.settings = {
+      masterVolume: 85,
       musicVolume: 70,
       sfxVolume: 85,
+      muted: false,
+      ...(actions.initialSettings ?? {}),
     };
 
     this.bindings = [];
@@ -97,12 +103,22 @@ export class UIManager {
     this.#bindClick('btn-settings-back', () => this.actions.onReturnToMenu());
     this.#bindClick('btn-credits-back', () => this.actions.onReturnToMenu());
 
+    this.syncAudioControls();
+
+    if (this.masterSlider) {
+      const onMasterInput = () => {
+        this.settings.masterVolume = Number(this.masterSlider.value);
+        this.syncAudioControls();
+        this.actions.onSettingsChange?.({ ...this.settings });
+      };
+      this.masterSlider.addEventListener('input', onMasterInput);
+      this.bindings.push([this.masterSlider, 'input', onMasterInput]);
+    }
+
     if (this.musicSlider) {
       const onMusicInput = () => {
         this.settings.musicVolume = Number(this.musicSlider.value);
-        if (this.musicValue) {
-          this.musicValue.textContent = `${this.settings.musicVolume}%`;
-        }
+        this.syncAudioControls();
         this.actions.onSettingsChange?.({ ...this.settings });
       };
       this.musicSlider.addEventListener('input', onMusicInput);
@@ -112,13 +128,50 @@ export class UIManager {
     if (this.sfxSlider) {
       const onSfxInput = () => {
         this.settings.sfxVolume = Number(this.sfxSlider.value);
-        if (this.sfxValue) {
-          this.sfxValue.textContent = `${this.settings.sfxVolume}%`;
-        }
+        this.syncAudioControls();
         this.actions.onSettingsChange?.({ ...this.settings });
       };
       this.sfxSlider.addEventListener('input', onSfxInput);
       this.bindings.push([this.sfxSlider, 'input', onSfxInput]);
+    }
+
+    if (this.muteToggleBtn) {
+      const onMuteClick = () => {
+        this.settings.muted = !this.settings.muted;
+        this.syncAudioControls();
+        this.actions.onSettingsChange?.({ ...this.settings });
+      };
+      this.muteToggleBtn.addEventListener('click', onMuteClick);
+      this.bindings.push([this.muteToggleBtn, 'click', onMuteClick]);
+    }
+  }
+
+  syncAudioControls(nextSettings) {
+    if (nextSettings) {
+      this.settings = { ...this.settings, ...nextSettings };
+    }
+    if (this.masterSlider) {
+      this.masterSlider.value = String(this.settings.masterVolume);
+    }
+    if (this.masterValue) {
+      this.masterValue.textContent = `${this.settings.masterVolume}%`;
+    }
+    if (this.musicSlider) {
+      this.musicSlider.value = String(this.settings.musicVolume);
+    }
+    if (this.musicValue) {
+      this.musicValue.textContent = `${this.settings.musicVolume}%`;
+    }
+    if (this.sfxSlider) {
+      this.sfxSlider.value = String(this.settings.sfxVolume);
+    }
+    if (this.sfxValue) {
+      this.sfxValue.textContent = `${this.settings.sfxVolume}%`;
+    }
+    if (this.muteToggleBtn) {
+      const muted = Boolean(this.settings.muted);
+      this.muteToggleBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      this.muteToggleBtn.textContent = muted ? 'SOUND: MUTED' : 'SOUND: ACTIVE';
     }
   }
 
@@ -286,7 +339,11 @@ export class UIManager {
     if (!el) {
       return;
     }
-    el.addEventListener('click', handler);
-    this.bindings.push([el, 'click', handler]);
+    const wrapped = () => {
+      this.actions.onMenuInteraction?.('click');
+      handler();
+    };
+    el.addEventListener('click', wrapped);
+    this.bindings.push([el, 'click', wrapped]);
   }
 }
