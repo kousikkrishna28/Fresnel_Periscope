@@ -126,6 +126,10 @@ export class SoundSystem {
     this.#playTone({ freq: 118, endFreq: 86, type: 'sine', duration: 0.22, gain: 0.08 });
   }
 
+  playSentryAlert() {
+    this.#playTone({ freq: 620, endFreq: 460, type: 'sawtooth', duration: 0.16, gain: 0.09 });
+  }
+
   destroy() {
     if (this.ctx && typeof this.ctx.close === 'function') {
       this.ctx.close().catch(() => {});

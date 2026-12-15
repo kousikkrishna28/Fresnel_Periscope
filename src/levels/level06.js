@@ -1,19 +1,31 @@
 /**
  * Level 6 – Sentry Watch
- * Combines prisms, receivers, sea-fog refraction, and patrolling sentries.
+ * Combines patrolling sentries with cover pillars, drifting sea-fog refraction,
+ * and a multi-stage 3-prism / 2-receiver optical puzzle.
  */
 export const LEVEL_06 = Object.freeze({
   id: 'level-06',
   levelNumber: 6,
   name: 'SENTRY WATCH',
-  description: 'Use pillars for cover from patrolling watchmen while aligning beacons through sea fog.',
-  completionMessage: 'Observatory cleared unseen. Entering the Final Beacon Dome.',
+  description: 'Slip past patrolling watchmen using cover pillars while aligning beacons through sea fog.',
+  completionMessage: 'Observatory cleared unseen. Ascending to the Final Beacon Dome.',
+  tutorialHint: 'Stay out of cyan sentry sight cones; use West Watch Prism to feed both receivers in sequence.',
+  delayedHints: [
+    {
+      delaySeconds: 22,
+      text: 'Hint: Aim West Watch Prism South first to lock Receiver 1, then North toward Corridor Relay Prism.',
+    },
+    {
+      delaySeconds: 45,
+      text: 'Hint: Wait behind masonry pillars until East Watchman turns downward before rotating East Gallery Prism.',
+    },
+  ],
   tileSize: 40,
   spawn: { col: 3.5, row: 14.0 },
   timer: { mode: 'countup', durationSeconds: 0 },
   objectives: {
-    default: 'Slip past sentries and align prisms through fog to open the Summit Lift',
-    solved: 'Observatory unsealed — Ascend to the Final Beacon Dome',
+    default: 'Evade sentries and lock both optical receivers to unseal the Summit Lift',
+    solved: 'Summit Lift unsealed — Slip past the Observatory Guard to ascend',
   },
   layout: [
     '################################',
@@ -36,13 +48,19 @@ export const LEVEL_06 = Object.freeze({
     '################################',
   ],
   decorations: [
-    { kind: 'gauge_panel', col: 29.75, row: 6.2, widthTiles: 0.4, heightTiles: 0.9 },
+    { kind: 'sea_lock_door', col: 0.15, row: 12.2, widthTiles: 0.75, heightTiles: 2.2 },
+    { kind: 'storm_window', col: 3.2, row: 0.12, widthTiles: 1.8, heightTiles: 0.78 },
     { kind: 'storm_window', col: 15.0, row: 0.12, widthTiles: 2.0, heightTiles: 0.78 },
+    { kind: 'study_desk', col: 14.8, row: 1.15, widthTiles: 2.2, heightTiles: 0.7 },
+    { kind: 'pipe_run', col: 11.2, row: 15.75, widthTiles: 5.4, heightTiles: 0.3 },
+    { kind: 'gauge_panel', col: 29.75, row: 6.2, widthTiles: 0.4, heightTiles: 0.9 },
     { kind: 'stair_sign', col: 26.2, row: 3.6, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   lights: [
-    { col: 3.5, row: 14.0, color: 'gold', radius: 170 },
+    { col: 3.5, row: 14.0, color: 'gold', radius: 175 },
+    { col: 5.5, row: 5.5, color: 'cyan', radius: 135 },
     { col: 15.5, row: 7.5, color: 'cyan', radius: 205 },
+    { col: 28.5, row: 5.5, color: 'cyan', radius: 135 },
     { col: 27.5, row: 2.5, color: 'gold', radius: 190 },
   ],
   foregroundLintels: [
@@ -110,28 +128,37 @@ export const LEVEL_06 = Object.freeze({
       id: 'prism-l6-west',
       col: 5.5,
       row: 8.5,
-      orientation: 90, // Rotate to 0° East? Wait: row 5-6 has doors, row 8 has wall at col 9! So shoot North 270° to row 5.5!
+      orientation: 0, // Rotate 90° -> South into receiver-l6-west; then 2 more -> 270° North to prism-l6-north
       active: true,
       label: 'West Watch Prism',
     },
     {
       id: 'prism-l6-north',
       col: 5.5,
-      row: 5.5,
-      orientation: 270, // Rotate to 0° East through open gates along row 5.5!
+      row: 6.5,
+      orientation: 270, // Rotate 90° -> 0° East through corridor and sea fog to prism-l6-east
       active: true,
       label: 'Corridor Relay Prism',
     },
     {
       id: 'prism-l6-east',
       col: 28.5,
-      row: 5.5,
-      orientation: 0, // Rotate to 90° South toward receiver-l6-south
+      row: 6.5,
+      orientation: 0, // Rotate 90° -> 90° South into receiver-l6-south
       active: true,
       label: 'East Gallery Prism',
     },
   ],
   receivers: [
+    {
+      id: 'receiver-l6-west',
+      col: 5.5,
+      row: 14.5,
+      requiredDirection: 90,
+      permanent: true,
+      puzzleGroupId: 'l6-circuit',
+      label: 'West Wing Auxiliary Receiver',
+    },
     {
       id: 'receiver-l6-south',
       col: 28.5,
@@ -147,7 +174,7 @@ export const LEVEL_06 = Object.freeze({
       id: 'l6-circuit',
       mode: 'ALL',
       latchSolved: true,
-      receiverIds: ['receiver-l6-south'],
+      receiverIds: ['receiver-l6-west', 'receiver-l6-south'],
       targetExitIds: ['exit-l6-stairwell'],
       label: 'Sentry Watch Array',
     },
@@ -156,9 +183,9 @@ export const LEVEL_06 = Object.freeze({
     {
       id: 'sentry-l6-central',
       routeMode: 'loop',
-      speed: 76,
-      detectionRange: 170,
-      fovHalfAngleDeg: 42,
+      speed: 74,
+      detectionRange: 165,
+      fovHalfAngleDeg: 40,
       waypoints: [
         { col: 12.5, row: 11.5 },
         { col: 19.5, row: 11.5 },
@@ -170,9 +197,9 @@ export const LEVEL_06 = Object.freeze({
     {
       id: 'sentry-l6-east',
       routeMode: 'pingpong',
-      speed: 70,
-      detectionRange: 165,
-      fovHalfAngleDeg: 44,
+      speed: 68,
+      detectionRange: 160,
+      fovHalfAngleDeg: 42,
       waypoints: [
         { col: 29.5, row: 4.5 },
         { col: 29.5, row: 10.5 },

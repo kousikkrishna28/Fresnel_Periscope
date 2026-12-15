@@ -885,6 +885,7 @@ class FresnelPeriscopeGame {
             const prevSState = this.prevSentryStates.get(sentry.id);
             if (sentry.state !== prevSState) {
               if (sentry.state === SENTRY_STATES.ALERT) {
+                this.sound.playSentryAlert();
                 this.notifications.notify({
                   text: `Sentry alert: ${sentry.label} spotted movement`,
                   type: NOTIFICATION_TYPES.SENTRY,

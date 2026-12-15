@@ -1,19 +1,31 @@
 /**
  * Level 7 – The Final Beacon
- * Climax deck combining prisms, multi-receiver validation, sea fog, sentry patrol,
- * and 3-second following shadow replay.
+ * Grand summit dome combining dual light sources, three rotatable prisms,
+ * dual beacon receivers, moving sea-fog refraction bands, a patrolling dome
+ * sentry, and the 3-second following shadow.
  */
 export const LEVEL_07 = Object.freeze({
   id: 'level-07',
   levelNumber: 7,
   name: 'THE FINAL BEACON',
-  description: 'Ignite both summit beacon receivers amid sea fog, sentry patrol, and your following shadow.',
+  description: 'Ignite both Summit Beacon receivers amid sea fog, dome patrol, and your following shadow.',
   completionMessage: 'Final Beacon ignited! All 7 decks cleared — Station G0727 escape complete.',
+  tutorialHint: 'Final Deck: Stay ahead of your Shadow, avoid the Dome Watchman, and light both Cupola Receivers.',
+  delayedHints: [
+    {
+      delaySeconds: 24,
+      text: 'Hint: Route the West gold beam up Southwest Prism -> Northwest Prism -> West Receiver.',
+    },
+    {
+      delaySeconds: 48,
+      text: 'Hint: Circle wide past the Dome Watchman to aim Southeast Prism North into East Receiver.',
+    },
+  ],
   tileSize: 40,
   spawn: { col: 3.5, row: 14.0 },
   timer: { mode: 'countup', durationSeconds: 0 },
   objectives: {
-    default: 'Energize both Summit Beacon Receivers while evading Sentry & Shadow',
+    default: 'Ignite both Summit Beacon Receivers while evading Sentry & Shadow',
     solved: 'FINAL BEACON LIT — Escape through the Summit Cupola Hatch!',
   },
   layout: [
@@ -37,14 +49,24 @@ export const LEVEL_07 = Object.freeze({
     '################################',
   ],
   decorations: [
+    { kind: 'sea_lock_door', col: 0.15, row: 13.0, widthTiles: 0.75, heightTiles: 2.2 },
     { kind: 'storm_window', col: 4.5, row: 0.12, widthTiles: 2.2, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 9.2, row: 0.12, widthTiles: 2.0, heightTiles: 0.78 },
+    { kind: 'storm_window', col: 20.6, row: 0.12, widthTiles: 2.0, heightTiles: 0.78 },
     { kind: 'storm_window', col: 25.0, row: 0.12, widthTiles: 2.2, heightTiles: 0.78 },
-    { kind: 'stair_sign', col: 14.8, row: 3.4, widthTiles: 2.4, heightTiles: 0.55 },
+    { kind: 'study_desk', col: 14.8, row: 15.85, widthTiles: 2.4, heightTiles: 0.7 },
+    { kind: 'pipe_run', col: 10.5, row: 1.85, widthTiles: 2.0, heightTiles: 0.25 },
+    { kind: 'pipe_run', col: 19.5, row: 1.85, widthTiles: 2.0, heightTiles: 0.25 },
+    { kind: 'gauge_panel', col: 30.6, row: 7.5, widthTiles: 0.4, heightTiles: 0.9 },
+    { kind: 'stair_sign', col: 14.8, row: 4.05, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   lights: [
-    { col: 16.0, row: 2.5, color: 'gold', radius: 240 },
-    { col: 4.5, row: 12.5, color: 'cyan', radius: 170 },
+    { col: 16.0, row: 2.5, color: 'gold', radius: 245 },
+    { col: 4.5, row: 12.5, color: 'gold', radius: 170 },
+    { col: 4.5, row: 6.5, color: 'cyan', radius: 145 },
+    { col: 11.5, row: 6.5, color: 'cyan', radius: 120 },
     { col: 27.5, row: 12.5, color: 'cyan', radius: 170 },
+    { col: 27.5, row: 3.5, color: 'cyan', radius: 120 },
   ],
   foregroundLintels: [],
   doors: [],
@@ -88,7 +110,7 @@ export const LEVEL_07 = Object.freeze({
       id: 'prism-l7-sw',
       col: 4.5,
       row: 12.5,
-      orientation: 180, // Rotate to 270° North -> shoots up col 4.5 to prism-l7-nw
+      orientation: 180, // Rotate 90° -> 270° North to prism-l7-nw
       active: true,
       label: 'Southwest Array Prism',
     },
@@ -96,7 +118,7 @@ export const LEVEL_07 = Object.freeze({
       id: 'prism-l7-nw',
       col: 4.5,
       row: 6.5,
-      orientation: 270, // Rotate to 0° East -> shoots to receiver-l7-west at (11.5, 6.5)
+      orientation: 270, // Rotate 90° -> 0° East to receiver-l7-west
       active: true,
       label: 'Northwest Convergence Prism',
     },
@@ -104,7 +126,7 @@ export const LEVEL_07 = Object.freeze({
       id: 'prism-l7-se',
       col: 27.5,
       row: 12.5,
-      orientation: 0, // Rotate to 270° North -> shoots up col 27.5 to receiver-l7-east at (27.5, 3.5)
+      orientation: 180, // Rotate 90° -> 270° North to receiver-l7-east
       active: true,
       label: 'Southeast Array Prism',
     },
@@ -143,9 +165,9 @@ export const LEVEL_07 = Object.freeze({
     {
       id: 'sentry-l7-dome',
       routeMode: 'loop',
-      speed: 78,
-      detectionRange: 175,
-      fovHalfAngleDeg: 42,
+      speed: 74,
+      detectionRange: 170,
+      fovHalfAngleDeg: 40,
       waypoints: [
         { col: 11.5, row: 14.5 },
         { col: 20.5, row: 14.5 },
