@@ -122,6 +122,10 @@ export class SoundSystem {
     this.#playTone({ freq: 880, type: 'triangle', duration: 0.45, gain: 0.09, delay: 0.28 });
   }
 
+  playShadowWarning() {
+    this.#playTone({ freq: 118, endFreq: 86, type: 'sine', duration: 0.22, gain: 0.08 });
+  }
+
   destroy() {
     if (this.ctx && typeof this.ctx.close === 'function') {
       this.ctx.close().catch(() => {});

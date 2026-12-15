@@ -66,6 +66,9 @@ class FresnelPeriscopeGame {
     this.selectedPrism = null;
     this.isResetting = false;
     this.prevSentryStates = new Map();
+    this.prevHitPrismIds = new Set();
+    this.prevFogRefracting = false;
+    this.triggeredHintIndices = new Set();
     this.prevShadowWarnLevel = 0;
     this.prevObjectiveText = '';
 
@@ -354,6 +357,9 @@ class FresnelPeriscopeGame {
     this.pathRecorder.record(0, this.player);
     this.shadow.reset({ x: this.player.x, y: this.player.y });
     this.prevShadowWarnLevel = 0;
+    this.prevHitPrismIds.clear();
+    this.prevFogRefracting = false;
+    this.triggeredHintIndices.clear();
     this.seaFogSystem.reset();
 
     this.nearbyDoor = null;
@@ -376,6 +382,8 @@ class FresnelPeriscopeGame {
       });
     }
     this.lightBeamSystem.recalculate();
+    this.prevHitPrismIds = new Set(this.lightBeamSystem.hitPrismIds);
+    this.prevFogRefracting = this.lightBeamSystem.hitFogIds.size > 0;
     this.#evaluatePuzzles();
     this.prevObjectiveText = this.#resolveObjectiveText(this.#getAggregatedPuzzleSummary());
     this.#syncHUD();
@@ -437,6 +445,9 @@ class FresnelPeriscopeGame {
     if (summary && summary.totalCount > 0 && summary.isSolved) {
       return { text: 'EXIT UNSEALED', tone: 'cyan' };
     }
+    if (this.lightBeamSystem.hitFogIds.size > 0) {
+      return { text: 'BEAM REFRACTED', tone: 'cyan' };
+    }
     return { text: 'EXPLORING', tone: 'info' };
   }
 
@@ -475,6 +486,70 @@ class FresnelPeriscopeGame {
       prompt,
       notifications: this.notifications.getVisible(),
     });
+  }
+
+  #syncBeamStageFeedback() {
+    if (this.isResetting) {
+      return;
+    }
+
+    for (const prism of this.prisms) {
+      const litNow = this.lightBeamSystem.hitPrismIds.has(prism.id);
+      if (litNow && !this.prevHitPrismIds.has(prism.id)) {
+        this.notifications.notify({
+          text: `Relay stage lit: ${prism.label}`,
+          type: NOTIFICATION_TYPES.PUZZLE,
+          tone: 'cyan',
+          priority: NOTIFICATION_PRIORITIES.NORMAL,
+          duration: 2.2,
+          dedupeKey: `stage-${prism.id}`,
+        });
+      }
+    }
+    this.prevHitPrismIds = new Set(this.lightBeamSystem.hitPrismIds);
+
+    const fogNow = this.lightBeamSystem.hitFogIds.size > 0;
+    if (fogNow && !this.prevFogRefracting) {
+      this.notifications.notify({
+        text: 'Sea fog refracting optical beam',
+        type: NOTIFICATION_TYPES.OBJECTIVE,
+        tone: 'cyan',
+        priority: NOTIFICATION_PRIORITIES.LOW,
+        duration: 2.4,
+        dedupeKey: 'fog-refract',
+      });
+    }
+    this.prevFogRefracting = fogNow;
+  }
+
+  #updateDelayedHints() {
+    const hints = this.gameMap?.delayedHints;
+    if (!Array.isArray(hints) || hints.length === 0 || this.levelCompletion.isCompleted) {
+      return;
+    }
+    const summary = this.#getAggregatedPuzzleSummary();
+    if (summary && summary.totalCount > 0 && summary.isSolved) {
+      return;
+    }
+
+    const elapsed = this.gameTimer.elapsedSeconds;
+    for (let i = 0; i < hints.length; i += 1) {
+      if (this.triggeredHintIndices.has(i)) {
+        continue;
+      }
+      const hint = hints[i];
+      if (hint && elapsed >= Number(hint.delaySeconds) && hint.text) {
+        this.triggeredHintIndices.add(i);
+        this.notifications.notify({
+          text: hint.text,
+          type: NOTIFICATION_TYPES.OBJECTIVE,
+          tone: 'gold',
+          priority: NOTIFICATION_PRIORITIES.NORMAL,
+          duration: 5.5,
+          dedupeKey: 'delayed-hint',
+        });
+      }
+    }
   }
 
   #evaluatePuzzles() {
@@ -608,7 +683,8 @@ class FresnelPeriscopeGame {
       ctx,
       this.prisms,
       this.nearbyPrism ? this.nearbyPrism.id : null,
-      stateName === GAME_STATES.PLAYING
+      stateName === GAME_STATES.PLAYING,
+      this.lightBeamSystem.hitPrismIds
     );
     renderSentries(ctx, this.sentries);
     renderShadow(ctx, this.shadow);
@@ -760,8 +836,11 @@ class FresnelPeriscopeGame {
 
         // Recalculate beams only when dirty, then re-evaluate optical puzzle state
         if (this.lightBeamSystem.update()) {
+          this.#syncBeamStageFeedback();
           this.#evaluatePuzzles();
         }
+
+        this.#updateDelayedHints();
 
         this.player.update(dt, this.input.getMovementVector(), this.collisionSystem);
         this.pathRecorder.record(dt, this.player);
@@ -777,6 +856,7 @@ class FresnelPeriscopeGame {
 
         const curShadowWarn = this.shadow.warningLevel;
         if ((this.prevShadowWarnLevel <= 0 && curShadowWarn > 0) || (this.prevShadowWarnLevel <= 0.55 && curShadowWarn > 0.55)) {
+          this.sound.playShadowWarning();
           this.notifications.notify({
             text:
               curShadowWarn > 0.55

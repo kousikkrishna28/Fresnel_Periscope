@@ -1,19 +1,31 @@
 /**
  * Level 4 – Sea Fog
- * Introduces moving sea-fog refraction bands along an open coastal gallery.
+ * Introduces predictable drifting sea-fog refraction bands across an atmospheric
+ * coastal lens gallery.
  */
 export const LEVEL_04 = Object.freeze({
   id: 'level-04',
   levelNumber: 4,
   name: 'SEA FOG',
-  description: 'Time or align beams across drifting sea-fog refraction bands in the lens gallery.',
-  completionMessage: 'Optical signal held through the storm fog. Climbing to Deck 05.',
+  description: 'Align both gallery prisms while accounting for moving sea-fog refraction bands.',
+  completionMessage: 'Optical signal locked through the storm fog. Ascending to Deck 05.',
+  tutorialHint: 'Drifting sea fog bends light off-axis; align both prisms so a clear window charges the receiver.',
+  delayedHints: [
+    {
+      delaySeconds: 20,
+      text: 'Hint: Direct West Gallery Prism East and East Gallery Prism North toward the receiver.',
+    },
+    {
+      delaySeconds: 40,
+      text: 'Hint: Once both prisms are aligned, wait briefly for each fog band to drift clear of the beam.',
+    },
+  ],
   tileSize: 40,
   spawn: { col: 3.5, row: 12.5 },
   timer: { mode: 'countup', durationSeconds: 0 },
   objectives: {
-    default: 'Align prisms through the drifting fog to lock the Northern Receiver',
-    solved: 'Signal locked — Reach the East Stairwell Exit',
+    default: 'Align prisms across the drifting fog to lock the North Gallery Receiver',
+    solved: 'Signal locked — Ascend via the Storm Gallery Stairwell',
   },
   layout: [
     '################################',
@@ -36,14 +48,18 @@ export const LEVEL_04 = Object.freeze({
     '################################',
   ],
   decorations: [
+    { kind: 'sea_lock_door', col: 0.15, row: 11.4, widthTiles: 0.75, heightTiles: 2.2 },
     { kind: 'storm_window', col: 6.0, row: 0.12, widthTiles: 2.2, heightTiles: 0.78 },
     { kind: 'storm_window', col: 14.5, row: 0.12, widthTiles: 2.2, heightTiles: 0.78 },
     { kind: 'storm_window', col: 23.0, row: 0.12, widthTiles: 2.2, heightTiles: 0.78 },
+    { kind: 'pipe_run', col: 10.2, row: 15.8, widthTiles: 6.4, heightTiles: 0.3 },
+    { kind: 'gauge_panel', col: 29.75, row: 8.2, widthTiles: 0.4, heightTiles: 0.9 },
     { kind: 'stair_sign', col: 25.5, row: 5.2, widthTiles: 2.4, heightTiles: 0.55 },
   ],
   lights: [
     { col: 2.0, row: 9.5, color: 'gold', radius: 175 },
     { col: 15.5, row: 8.5, color: 'cyan', radius: 220 },
+    { col: 22.5, row: 2.5, color: 'cyan', radius: 120 },
     { col: 28.5, row: 3.5, color: 'gold', radius: 185 },
   ],
   foregroundLintels: [],
@@ -88,7 +104,7 @@ export const LEVEL_04 = Object.freeze({
       id: 'prism-l4-west',
       col: 7.5,
       row: 9.5,
-      orientation: 270, // Rotate to 0° East
+      orientation: 270, // Rotate to 0° East across the gallery
       active: true,
       label: 'West Gallery Prism',
     },
@@ -96,7 +112,7 @@ export const LEVEL_04 = Object.freeze({
       id: 'prism-l4-east',
       col: 22.5,
       row: 9.5,
-      orientation: 180, // Rotate to 270° North
+      orientation: 180, // Rotate to 270° North to hit receiver-l4-north
       active: true,
       label: 'East Gallery Prism',
     },
@@ -130,13 +146,13 @@ export const LEVEL_04 = Object.freeze({
       {
         id: 'fog-l4-central',
         col: 12.2,
-        row: 4.5,
-        widthTiles: 4.2,
-        heightTiles: 2.0,
+        row: 8.2,
+        widthTiles: 3.8,
+        heightTiles: 1.8,
         direction: 'down',
-        speed: 44,
+        speed: 38,
         boundaryMode: 'reverse',
-        bounds: { minCol: 10.5, maxCol: 20.5, minRow: 2.5, maxRow: 14.5 },
+        bounds: { minCol: 11.0, maxCol: 17.5, minRow: 4.0, maxRow: 14.5 },
         opacity: 0.36,
         refractionStrength: 7,
         edgeFeather: 10,
@@ -144,20 +160,20 @@ export const LEVEL_04 = Object.freeze({
         label: 'Primary Storm Fog',
       },
       {
-        id: 'fog-l4-east',
-        col: 18.0,
-        row: 11.2,
-        widthTiles: 3.4,
-        heightTiles: 1.8,
-        direction: 'up',
-        speed: 36,
+        id: 'fog-l4-north',
+        col: 17.5,
+        row: 4.8,
+        widthTiles: 2.8,
+        heightTiles: 1.6,
+        direction: 'right',
+        speed: 34,
         boundaryMode: 'reverse',
-        bounds: { minCol: 16.0, maxCol: 21.8, minRow: 3.0, maxRow: 14.5 },
+        bounds: { minCol: 17.0, maxCol: 26.8, minRow: 4.5, maxRow: 6.8 },
         opacity: 0.32,
-        refractionStrength: -6,
+        refractionStrength: -7,
         edgeFeather: 10,
         active: true,
-        label: 'Cross-Current Sea Mist',
+        label: 'Upper Shaft Sea Mist',
       },
     ],
   },

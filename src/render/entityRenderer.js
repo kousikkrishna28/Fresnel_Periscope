@@ -608,8 +608,9 @@ export function drawBulkheadLeaf(ctx, x, y, w, h, highlighted) {
  * @param {import('../entities/prism.js').Prism[]} prisms
  * @param {string | null} nearbyPrismId
  * @param {boolean} showPrompts
+ * @param {Set<string> | null} [litPrismIds]
  */
-export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
+export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts, litPrismIds = null) {
   for (const prism of prisms) {
     const {
       x,
@@ -625,6 +626,7 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
       pulseTime,
     } = prism;
     const isNearby = prism.id === nearbyPrismId;
+    const isLit = Boolean(active && litPrismIds && litPrismIds.has(prism.id));
     const pulse = 0.65 + 0.35 * Math.sin(pulseTime * 4.2);
     const renderAngle = Number.isFinite(visualAngle) ? visualAngle : orientation;
 
@@ -685,10 +687,10 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
     ctx.fillStyle = active ? PALETTE.gold : PALETTE.fog;
     ctx.fillRect(x - 6, headY + 6, 12, 3);
 
-    // Subtle radial glow behind active or selected prism head
+    // Subtle radial glow behind active, illuminated, or selected prism head
     if (active) {
-      const glowRadius = selected ? 26 : 18;
-      const glowAlpha = selected ? 0.32 * pulse + 0.14 : 0.16;
+      const glowRadius = selected ? 26 : isLit ? 23 : 18;
+      const glowAlpha = selected ? 0.32 * pulse + 0.14 : isLit ? 0.28 * pulse + 0.12 : 0.16;
       const headGlow = ctx.createRadialGradient(x, headY, 2, x, headY, glowRadius);
       headGlow.addColorStop(
         0,
@@ -701,6 +703,14 @@ export function renderPrisms(ctx, prisms, nearbyPrismId, showPrompts) {
       ctx.beginPath();
       ctx.arc(x, headY, glowRadius, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    if (isLit && !selected) {
+      ctx.strokeStyle = `rgba(245, 199, 106, ${(0.45 + pulse * 0.3).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(x, baseY + 4, baseHalfW + 5, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     // Expanding visual confirmation ring when a 90° rotation completes
