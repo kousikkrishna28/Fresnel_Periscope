@@ -209,6 +209,11 @@
     ships: [],
     birds: [],
     prisms: [],
+    obstacles: [],
+    corridors: [],
+    receivers: [],
+    sentries: [],
+    exitGate: { angle: 118, unlocked: false, pulse: 0 },
   };
 
   function setStatus(text) {
@@ -258,6 +263,29 @@
       { id: 2, angle: 42, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
       { id: 3, angle: 96, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
     ];
+
+    objects.obstacles = [
+      { angle: -92, width: 18, height: 0.22 },
+      { angle: 18, width: 15, height: 0.17 },
+      { angle: 74, width: 16, height: 0.2 },
+    ];
+
+    objects.corridors = [
+      { startAngle: -64, endAngle: -36 },
+      { startAngle: 30, endAngle: 56 },
+    ];
+
+    objects.receivers = [
+      { id: 1, angle: -22, charge: 0, activated: false },
+      { id: 2, angle: 64, charge: 0, activated: false },
+    ];
+
+    objects.sentries = [
+      { angle: -80, minAngle: -115, maxAngle: -28, dir: 1, speed: 18, coneDeg: 14, alert: false },
+      { angle: 88, minAngle: 26, maxAngle: 122, dir: -1, speed: 20, coneDeg: 14, alert: false },
+    ];
+
+    objects.exitGate = { angle: 118, unlocked: false, pulse: 0 };
   }
 
   function updateHUD() {
@@ -422,6 +450,20 @@
       return;
     }
 
+    // Check unlocked Harbor Exit Gate
+    if (objects.exitGate.unlocked) {
+      const cx0 = state.width * 0.5 + player.reticleOffsetX;
+      const lensRadius0 = Math.min(state.width, state.height) * 0.44;
+      const { deltaDeg, x: ex } = angleToScreenX(objects.exitGate.angle, state.width * 0.5, lensRadius0);
+      if (Math.abs(deltaDeg) <= camera.fov * 0.65 && Math.abs(cx0 - ex) < 42) {
+        state.score += 10;
+        updateHUD();
+        setStatus("Harbor Exit reached! Sector clear (+10 bonus).");
+        setMode("gameover");
+        return;
+      }
+    }
+
     const cx = state.width * 0.5 + player.reticleOffsetX;
     const horizonY = state.height * 0.54 + camera.swayY;
     const cy = horizonY + player.reticleOffsetY;
@@ -579,6 +621,49 @@
             updateHUD();
           }
         }
+
+        // Charge Beacon Receivers with reflected prism beam
+        for (const rec of objects.receivers) {
+          if (rec.activated) continue;
+          const rel = shortestAngleDelta(prism.angle, rec.angle);
+          if ((dir > 0 && rel > 4 && rel < 52) || (dir < 0 && rel < -4 && rel > -52)) {
+            rec.charge = Math.min(1, rec.charge + dt * 0.55);
+            if (rec.charge >= 1) {
+              rec.activated = true;
+              state.score += 3;
+              camera.shake = Math.min(7, camera.shake + 3.5);
+              setStatus(`Receiver #${rec.id} charged (+3)!`);
+              updateHUD();
+            }
+          }
+        }
+      }
+    }
+
+    // Unlock Exit Gate once all receivers are activated
+    const allActive = objects.receivers.length > 0 && objects.receivers.every((r) => r.activated);
+    if (allActive && !objects.exitGate.unlocked) {
+      objects.exitGate.unlocked = true;
+      setStatus("All receivers powered — Harbor Exit Gate UNLOCKED at +118°!");
+    }
+    objects.exitGate.pulse += dt * 4;
+
+    // Patrolling sentries & safe light corridor check
+    const signedPlayer = toSignedBearing(camera.bearing);
+    const inSafeCorridor = objects.corridors.some((c) => signedPlayer >= c.startAngle && signedPlayer <= c.endAngle);
+    for (const sentry of objects.sentries) {
+      sentry.angle += sentry.dir * sentry.speed * dt;
+      if (sentry.angle <= sentry.minAngle) {
+        sentry.angle = sentry.minAngle;
+        sentry.dir = 1;
+      } else if (sentry.angle >= sentry.maxAngle) {
+        sentry.angle = sentry.maxAngle;
+        sentry.dir = -1;
+      }
+      const dist = Math.abs(shortestAngleDelta(sentry.angle, camera.bearing));
+      sentry.alert = !inSafeCorridor && dist < sentry.coneDeg * 0.65;
+      if (sentry.alert) {
+        state.timeLeft = Math.max(0, state.timeLeft - dt * 1.4);
       }
     }
 
@@ -849,6 +934,91 @@
     ctx.restore();
   }
 
+  function drawPhase06World(cx, horizonY, r) {
+    // Safe light corridors
+    for (const c of objects.corridors) {
+      const a = angleToScreenX(c.startAngle, cx, r);
+      const b = angleToScreenX(c.endAngle, cx, r);
+      const leftX = Math.min(a.x, b.x);
+      const width = Math.abs(b.x - a.x);
+      if (leftX + width < cx - r || leftX > cx + r) continue;
+
+      const cg = ctx.createLinearGradient(0, horizonY - r * 0.35, 0, horizonY + r * 0.25);
+      cg.addColorStop(0, "rgba(82, 229, 207, 0)");
+      cg.addColorStop(0.55, "rgba(82, 229, 207, 0.14)");
+      cg.addColorStop(1, "rgba(82, 229, 207, 0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(leftX, horizonY - r * 0.35, width, r * 0.6);
+    }
+
+    // Environmental rock pillar obstacles
+    for (const obs of objects.obstacles) {
+      const { deltaDeg, x } = angleToScreenX(obs.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.72) continue;
+      const h = obs.height * r;
+      ctx.fillStyle = "#06131c";
+      ctx.beginPath();
+      ctx.moveTo(x - obs.width, horizonY + 4);
+      ctx.lineTo(x - obs.width * 0.55, horizonY - h);
+      ctx.lineTo(x + obs.width * 0.35, horizonY - h * 0.85);
+      ctx.lineTo(x + obs.width, horizonY + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Beacon Receivers
+    for (const rec of objects.receivers) {
+      const { deltaDeg, x } = angleToScreenX(rec.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.72) continue;
+      const topY = horizonY - r * 0.14;
+      ctx.save();
+      ctx.fillStyle = rec.activated ? "#52e5cf" : "#224656";
+      ctx.fillRect(x - 6, topY, 12, horizonY - topY + 2);
+      ctx.strokeStyle = rec.activated ? "#fff8d6" : "#ffbe55";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, topY, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rec.charge);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Patrolling Sentries
+    for (const sentry of objects.sentries) {
+      const { deltaDeg, x } = angleToScreenX(sentry.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.72) continue;
+      const coneW = (sentry.coneDeg / camera.fov) * r;
+      ctx.save();
+      ctx.fillStyle = sentry.alert ? "rgba(255, 107, 107, 0.34)" : "rgba(255, 107, 107, 0.16)";
+      ctx.beginPath();
+      ctx.moveTo(x, horizonY - r * 0.36);
+      ctx.lineTo(x - coneW, horizonY + 12);
+      ctx.lineTo(x + coneW, horizonY + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ff6b6b";
+      ctx.beginPath();
+      ctx.arc(x, horizonY - r * 0.36, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Harbor Exit Gate
+    const ex = angleToScreenX(objects.exitGate.angle, cx, r);
+    if (Math.abs(ex.deltaDeg) <= camera.fov * 0.72) {
+      const topY = horizonY - r * 0.18;
+      const glow = objects.exitGate.unlocked ? 0.65 + Math.sin(objects.exitGate.pulse) * 0.3 : 0.25;
+      ctx.save();
+      ctx.strokeStyle = objects.exitGate.unlocked ? `rgba(82, 229, 207, ${glow})` : "rgba(143, 180, 189, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(ex.x - 14, topY, 28, horizonY - topY + 2);
+      if (objects.exitGate.unlocked) {
+        ctx.fillStyle = "rgba(82, 229, 207, 0.22)";
+        ctx.fillRect(ex.x - 12, topY + 2, 24, horizonY - topY - 2);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawPrisms(cx, horizonY, r) {
     for (const prism of objects.prisms) {
       const { deltaDeg, x } = angleToScreenX(prism.angle, cx, r);
@@ -1063,6 +1233,7 @@
 
     drawSkyAndSea(cx, cy, horizonY, lensRadius);
     drawIslandsAndLighthouse(cx, horizonY, lensRadius);
+    drawPhase06World(cx, horizonY, lensRadius);
     drawPrisms(cx, horizonY, lensRadius);
     drawShipsAndBirds(cx, horizonY, lensRadius);
     drawBearingTicks(cx, horizonY, lensRadius);
