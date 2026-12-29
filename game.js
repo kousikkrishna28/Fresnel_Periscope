@@ -203,6 +203,13 @@
       beamSpeed: 0.9,
       towerHeight: 0.26,
     },
+    fogBands: [
+      { angle: -70, widthDeg: 34, speed: 3.2, density: 0.55, yOffset: -0.02 },
+      { angle: 28, widthDeg: 40, speed: -2.4, density: 0.62, yOffset: 0.05 },
+      { angle: 108, widthDeg: 30, speed: 2.8, density: 0.48, yOffset: 0.01 },
+    ],
+    inFog: false,
+    fogFactor: 0,
   };
 
   // Game objects
@@ -532,6 +539,12 @@
     for (const cloud of environment.clouds) {
       cloud.angle = normalizeDeg(cloud.angle + cloud.speed * dt);
     }
+    for (const fog of environment.fogBands) {
+      fog.angle = normalizeDeg(fog.angle + fog.speed * dt);
+    }
+    const targetFog = environment.fogBands.some((f) => Math.abs(shortestAngleDelta(f.angle, camera.bearing)) < f.widthDeg * 0.5) ? 1 : 0;
+    environment.inFog = targetFog > 0;
+    environment.fogFactor += (targetFog - environment.fogFactor) * Math.min(1, dt * 3.5);
     for (const ship of objects.ships) {
       ship.angle = normalizeDeg(ship.angle + ship.speed * dt);
     }
@@ -1219,6 +1232,58 @@
     ctx.restore();
   }
 
+  function drawFogBands(cx, cy, horizonY, r) {
+    ctx.save();
+    for (const fog of environment.fogBands) {
+      const { deltaDeg, x } = angleToScreenX(fog.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.95) continue;
+      const bandW = (fog.widthDeg / camera.fov) * r * 1.4;
+      const y = horizonY + fog.yOffset * r;
+      const waveShift = Math.sin(state.elapsed * 1.8 + fog.angle * 0.08) * 10;
+
+      const fg = ctx.createRadialGradient(x + waveShift, y, bandW * 0.08, x + waveShift, y, bandW);
+      fg.addColorStop(0, `rgba(176, 224, 230, ${0.34 * fog.density})`);
+      fg.addColorStop(0.55, `rgba(122, 188, 200, ${0.18 * fog.density})`);
+      fg.addColorStop(1, "rgba(122, 188, 200, 0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(x + waveShift, y, bandW, r * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shimmering refraction distortion ribbon
+      ctx.strokeStyle = `rgba(218, 245, 248, ${0.16 * fog.density})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let ox = -bandW * 0.6; ox <= bandW * 0.6; ox += 14) {
+        const wy = y + Math.sin((ox + state.elapsed * 40) * 0.06) * 5;
+        if (ox === -bandW * 0.6) ctx.moveTo(x + ox, wy);
+        else ctx.lineTo(x + ox, wy);
+      }
+      ctx.stroke();
+    }
+
+    // Optical fog wash & visibility warning when observer is inside a fog band
+    if (environment.fogFactor > 0.04) {
+      ctx.fillStyle = `rgba(165, 214, 222, ${0.22 * environment.fogFactor})`;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      if (environment.fogFactor > 0.35 && state.mode === "playing") {
+        ctx.font = 'bold 11px "Cascadia Code", Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const pillY = cy - r * 0.68;
+        ctx.fillStyle = "rgba(6, 16, 24, 0.78)";
+        ctx.fillRect(cx - 88, pillY - 12, 176, 24);
+        ctx.strokeStyle = `rgba(255, 190, 85, ${0.75 * environment.fogFactor})`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - 88, pillY - 12, 176, 24);
+        ctx.fillStyle = "#ffbe55";
+        ctx.fillText("LOW VISIBILITY — FOG", cx, pillY);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawReticle(cx, horizonY) {
     const rx = cx + player.reticleOffsetX;
     const ry = horizonY + player.reticleOffsetY;
@@ -1326,6 +1391,7 @@
     drawBearingTicks(cx, horizonY, lensRadius);
     drawTargets(cx, horizonY, lensRadius);
     drawShadowHazard(cx, horizonY, lensRadius);
+    drawFogBands(cx, cy, horizonY, lensRadius);
     drawFresnelRings(cx, cy, lensRadius);
     drawReticle(cx, horizonY);
     drawMovementBar(cx, cy, lensRadius);

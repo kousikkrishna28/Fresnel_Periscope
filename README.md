@@ -1,11 +1,12 @@
-# Fresnel Periscope — Phase 07
+# Fresnel Periscope — Phase 08
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 07 Scope
-- **3-Second Delayed Shadow Hazard**: records the player's bearing and reticle path and replays it after `3.0s` as a crimson echo with a fading trail
-- **Fair Dodging**: 3s spawn grace period, `1.4s` hit cooldown, visual warning glow, and safe light corridors shield the player from shadow hits (`-3s` watch time penalty on contact outside corridors)
-- Preserves all Phase 01–06 features (engine loop, lighthouse world, main menu, registration, settings, `localStorage`, wall limits, animations, rotatable prism stalks, drifting beacons, safe corridors, receivers, obstacles, sentries, and Harbor Exit Gate)
+## Phase 08 Scope
+- **Moving Sea Fog Bands**: layered coastal mist banks drifting across the 360° horizon
+- **Optical Refraction & Distortion**: shimmering distortion ribbons and soft light scatter where fog meets the horizon and beams
+- **Clear Visibility Warning**: on-lens `LOW VISIBILITY — FOG` pill and soft optical wash when the periscope sweeps through a dense fog band
+- Preserves all Phase 01–07 features (engine loop, lighthouse world, main menu, registration, settings, `localStorage`, wall limits, animations, rotatable prism stalks, drifting beacons, safe corridors, receivers, obstacles, sentries, Harbor Exit Gate, and 3s delayed shadow hazard)
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
