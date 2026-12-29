@@ -1,14 +1,13 @@
-# Fresnel Periscope — Phase 02
+# Fresnel Periscope — Phase 03
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 02 Scope
-- Fixed-timestep (`1/60s`) game engine loop with clamped frame delta for smooth, stable animation
-- Smooth damped camera with angular follow, FOV zoom easing, subtle ocean sway, and lock recoil
-- Player controller with accelerated/damped horizontal panning and reticle aiming
-- Lighthouse world environment: twinkling stars, moon with sea shimmer, drifting clouds, coastal islands, and a hero Fresnel lighthouse with a rotating light beam
-- Dynamic game objects: drifting signal beacons (lockable for score), cruising ships with navigation lights, and gliding seabirds
-- Preserves all Phase 01 UI, HUD, responsive DPR-aware canvas, and controls
+## Phase 03 Scope
+- Attractive Main Menu with **Start Watch**, **Register**, **Instructions**, and **Settings**
+- Player registration (name & rank) with validation, saved to `localStorage` (`fresnel_periscope_player_v1`)
+- Automatic persistence of **best score** and **games played**
+- Persistent **Settings** (watch duration, default zoom FOV, ocean horizon sway) saved to `localStorage` (`fresnel_periscope_settings_v1`)
+- Preserves all Phase 01 & Phase 02 features (fixed-timestep engine, lighthouse world, rotating Fresnel beam, camera zoom/sway, beacons, ships, birds, pause/reset)
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right

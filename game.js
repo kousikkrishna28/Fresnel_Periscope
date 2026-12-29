@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const WATCH_DURATION = 60;
+  const PLAYER_STORAGE_KEY = "fresnel_periscope_player_v1";
+  const SETTINGS_STORAGE_KEY = "fresnel_periscope_settings_v1";
+  const DEFAULT_WATCH_DURATION = 60;
   const WORLD_DEGREES = 360;
   const DEFAULT_FOV = 90;
   const MIN_FOV = 55;
@@ -19,13 +21,37 @@
   const hudScore = document.getElementById("hud-score");
   const hudTime = document.getElementById("hud-time");
   const finalScoreEl = document.getElementById("final-score");
+  const finalBestTextEl = document.getElementById("final-best-text");
   const statusMessage = document.getElementById("status-message");
 
   const overlayMenu = document.getElementById("overlay-menu");
+  const overlayRegister = document.getElementById("overlay-register");
+  const overlayInstructions = document.getElementById("overlay-instructions");
+  const overlaySettings = document.getElementById("overlay-settings");
   const overlayPause = document.getElementById("overlay-pause");
   const overlayGameOver = document.getElementById("overlay-gameover");
 
+  const menuPlayerNameEl = document.getElementById("menu-player-name");
+  const menuPlayerBestEl = document.getElementById("menu-player-best");
+
+  const registerForm = document.getElementById("register-form");
+  const inputPlayerName = document.getElementById("input-player-name");
+  const inputPlayerRank = document.getElementById("input-player-rank");
+  const registerError = document.getElementById("register-error");
+
+  const settingDuration = document.getElementById("setting-duration");
+  const settingFov = document.getElementById("setting-fov");
+  const settingSway = document.getElementById("setting-sway");
+
   const btnStart = document.getElementById("btn-start");
+  const btnOpenRegister = document.getElementById("btn-open-register");
+  const btnOpenInstructions = document.getElementById("btn-open-instructions");
+  const btnOpenSettings = document.getElementById("btn-open-settings");
+  const btnRegisterBack = document.getElementById("btn-register-back");
+  const btnInstructionsBack = document.getElementById("btn-instructions-back");
+  const btnSettingsSave = document.getElementById("btn-settings-save");
+  const btnSettingsBack = document.getElementById("btn-settings-back");
+  const btnGameOverMenu = document.getElementById("btn-gameover-menu");
   const btnPause = document.getElementById("btn-pause");
   const btnResume = document.getElementById("btn-resume");
   const btnRestart = document.getElementById("btn-restart");
@@ -61,14 +87,60 @@
 
   const rand = createSeededRandom(20261229);
 
-  // Core Phase 02 engine state
+  function loadJSON(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveJSON(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  }
+
+  const profile = Object.assign(
+    { name: "", rank: "Lookout", bestScore: 0, gamesPlayed: 0 },
+    loadJSON(PLAYER_STORAGE_KEY, {})
+  );
+
+  const settings = Object.assign(
+    { duration: DEFAULT_WATCH_DURATION, defaultFov: DEFAULT_FOV, swayEnabled: true },
+    loadJSON(SETTINGS_STORAGE_KEY, {})
+  );
+
+  function syncProfileUI() {
+    if (profile.name) {
+      menuPlayerNameEl.textContent = `${profile.rank} ${profile.name}`;
+    } else {
+      menuPlayerNameEl.textContent = "Unregistered Guest";
+    }
+    menuPlayerBestEl.textContent = `Best: ${profile.bestScore}`;
+    inputPlayerName.value = profile.name;
+    inputPlayerRank.value = profile.rank;
+  }
+
+  function syncSettingsUI() {
+    settingDuration.value = String(settings.duration);
+    settingFov.value = String(settings.defaultFov);
+    settingSway.checked = Boolean(settings.swayEnabled);
+  }
+
+  // Core Phase 03 engine state
   const state = {
-    mode: "menu", // menu | playing | paused | gameover
+    mode: "menu", // menu | register | instructions | settings | playing | paused | gameover
     width: 0,
     height: 0,
     dpr: 1,
     score: 0,
-    timeLeft: WATCH_DURATION,
+    timeLeft: settings.duration,
     elapsed: 0,
     accumulator: 0,
     pulseFlash: 0,
@@ -185,19 +257,39 @@
   function setMode(nextMode) {
     state.mode = nextMode;
     overlayMenu.classList.toggle("hidden", nextMode !== "menu");
+    overlayRegister.classList.toggle("hidden", nextMode !== "register");
+    overlayInstructions.classList.toggle("hidden", nextMode !== "instructions");
+    overlaySettings.classList.toggle("hidden", nextMode !== "settings");
     overlayPause.classList.toggle("hidden", nextMode !== "paused");
     overlayGameOver.classList.toggle("hidden", nextMode !== "gameover");
     btnPause.disabled = nextMode !== "playing" && nextMode !== "paused";
     btnPause.textContent = nextMode === "paused" ? "Resume" : "Pause";
 
     if (nextMode === "menu") {
-      setStatus("Ready — press Launch Periscope to begin Phase 02 watch.");
+      syncProfileUI();
+      setStatus("Ready — press Start Watch to begin Phase 03.");
+    } else if (nextMode === "register") {
+      registerError.classList.add("hidden");
+      syncProfileUI();
+      inputPlayerName.focus();
+      setStatus("Register officer name to save your watch log.");
+    } else if (nextMode === "instructions") {
+      setStatus("Review periscope controls and beacon locking rules.");
+    } else if (nextMode === "settings") {
+      syncSettingsUI();
+      setStatus("Adjust watch duration, default zoom, and horizon sway.");
     } else if (nextMode === "playing") {
       setStatus("Watch active — pan, zoom (W/S), and lock Fresnel beacons.");
     } else if (nextMode === "paused") {
       setStatus("Watch paused.");
     } else if (nextMode === "gameover") {
+      profile.gamesPlayed += 1;
+      if (state.score > profile.bestScore) {
+        profile.bestScore = state.score;
+      }
+      saveJSON(PLAYER_STORAGE_KEY, profile);
       finalScoreEl.textContent = String(state.score);
+      finalBestTextEl.textContent = `Best watch: ${profile.bestScore} (${profile.gamesPlayed} played)`;
       setStatus(`Watch complete — ${state.score} beacon(s) logged.`);
     }
   }
@@ -209,13 +301,13 @@
     player.reticleOffsetY = 0;
 
     camera.bearing = 0;
-    camera.fov = DEFAULT_FOV;
-    camera.targetFov = DEFAULT_FOV;
+    camera.fov = Number(settings.defaultFov) || DEFAULT_FOV;
+    camera.targetFov = camera.fov;
     camera.shake = 0;
     camera.swayY = 0;
 
     state.score = 0;
-    state.timeLeft = WATCH_DURATION;
+    state.timeLeft = Number(settings.duration) || DEFAULT_WATCH_DURATION;
     state.accumulator = 0;
     state.pulseFlash = 0;
     state.ripples = [];
@@ -315,7 +407,7 @@
       state.pulseFlash = Math.max(0, state.pulseFlash - dt * 3.2);
     }
     camera.shake = Math.max(0, camera.shake - dt * 22);
-    camera.swayY = Math.sin(state.elapsed * 0.9) * 2.2;
+    camera.swayY = settings.swayEnabled ? Math.sin(state.elapsed * 0.9) * 2.2 : 0;
 
     for (let i = state.ripples.length - 1; i >= 0; i--) {
       const r = state.ripples[i];
@@ -324,7 +416,7 @@
       if (r.alpha <= 0) state.ripples.splice(i, 1);
     }
 
-    if (state.mode === "menu") {
+    if (["menu", "register", "instructions", "settings"].includes(state.mode)) {
       player.bearing = normalizeDeg(player.bearing + dt * 7);
       camera.bearing = player.bearing;
       return;
@@ -795,6 +887,9 @@
 
   // Input listeners
   window.addEventListener("keydown", (e) => {
+    const typing = document.activeElement && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+    if (typing) return;
+
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
       e.preventDefault();
     }
@@ -852,9 +947,46 @@
   });
 
   btnStart.addEventListener("click", () => resetGame(true));
+  btnOpenRegister.addEventListener("click", () => setMode("register"));
+  btnOpenInstructions.addEventListener("click", () => setMode("instructions"));
+  btnOpenSettings.addEventListener("click", () => setMode("settings"));
+  btnRegisterBack.addEventListener("click", () => setMode("menu"));
+  btnInstructionsBack.addEventListener("click", () => setMode("menu"));
+  btnSettingsBack.addEventListener("click", () => setMode("menu"));
+  btnGameOverMenu.addEventListener("click", () => resetGame(false));
+
+  registerForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const cleaned = inputPlayerName.value.trim();
+    if (cleaned.length < 2 || cleaned.length > 24) {
+      registerError.classList.remove("hidden");
+      return;
+    }
+    registerError.classList.add("hidden");
+    profile.name = cleaned;
+    profile.rank = inputPlayerRank.value || "Lookout";
+    saveJSON(PLAYER_STORAGE_KEY, profile);
+    syncProfileUI();
+    setMode("menu");
+    setStatus(`Profile saved — welcome aboard, ${profile.rank} ${profile.name}.`);
+  });
+
+  btnSettingsSave.addEventListener("click", () => {
+    settings.duration = Number(settingDuration.value) || DEFAULT_WATCH_DURATION;
+    settings.defaultFov = clamp(Number(settingFov.value) || DEFAULT_FOV, MIN_FOV, MAX_FOV);
+    settings.swayEnabled = Boolean(settingSway.checked);
+    saveJSON(SETTINGS_STORAGE_KEY, settings);
+    camera.fov = settings.defaultFov;
+    camera.targetFov = settings.defaultFov;
+    state.timeLeft = settings.duration;
+    updateHUD();
+    setMode("menu");
+    setStatus("Settings saved.");
+  });
+
   btnPause.addEventListener("click", togglePause);
   btnResume.addEventListener("click", togglePause);
-  btnRestart.addEventListener("click", () => resetGame(state.mode !== "menu"));
+  btnRestart.addEventListener("click", () => resetGame(state.mode === "playing" || state.mode === "paused" || state.mode === "gameover"));
   btnPauseRestart.addEventListener("click", () => resetGame(true));
   btnPlayAgain.addEventListener("click", () => resetGame(true));
 
@@ -862,6 +994,8 @@
   resizeObserver.observe(frame);
   window.addEventListener("resize", resize);
 
+  syncProfileUI();
+  syncSettingsUI();
   resize();
   resetGame(false);
   requestAnimationFrame(loop);

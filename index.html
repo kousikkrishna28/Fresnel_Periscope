@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fresnel Periscope — Phase 02</title>
+  <title>Fresnel Periscope — Phase 03</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="hud-bar" aria-label="Game status bar">
       <div class="hud-brand">
-        <span class="phase-badge">PHASE 02</span>
+        <span class="phase-badge">PHASE 03</span>
         <h1 class="game-title">Fresnel Periscope</h1>
       </div>
 
@@ -40,21 +40,105 @@
         <canvas id="game-canvas" aria-label="Fresnel Periscope 2D game canvas"></canvas>
 
         <section class="overlay" id="overlay-menu" aria-live="polite">
-          <div class="overlay-card">
-            <p class="overlay-kicker">Lighthouse World • 2D Engine</p>
+          <div class="overlay-card menu-card">
+            <p class="overlay-kicker">Lighthouse Watch • 2D Optics</p>
             <h2>Fresnel Periscope</h2>
             <p class="overlay-desc">
               Sweep the horizon through a stepped Fresnel lens, align the reticle
-              with drifting signal beacons, and lock them before the watch ends.
+              with drifting signal beacons, and log your best watch.
+            </p>
+            <div class="player-pill" id="menu-player-pill">
+              <span class="player-pill-label">Officer:</span>
+              <strong id="menu-player-name">Unregistered Guest</strong>
+              <span class="player-pill-best" id="menu-player-best">Best: 0</span>
+            </div>
+            <div class="menu-grid">
+              <button id="btn-start" class="btn btn-primary btn-lg" type="button">Start Watch</button>
+              <button id="btn-open-register" class="btn btn-ghost" type="button">Register</button>
+              <button id="btn-open-instructions" class="btn btn-ghost" type="button">Instructions</button>
+              <button id="btn-open-settings" class="btn btn-ghost" type="button">Settings</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay hidden" id="overlay-register" aria-live="polite">
+          <div class="overlay-card compact">
+            <p class="overlay-kicker">Logbook Entry</p>
+            <h2>Register Officer</h2>
+            <form id="register-form" class="form-stack" novalidate>
+              <label class="field">
+                <span>Player Name</span>
+                <input id="input-player-name" type="text" maxlength="24" placeholder="Enter your name" autocomplete="name" />
+              </label>
+              <label class="field">
+                <span>Rank</span>
+                <select id="input-player-rank">
+                  <option value="Cadet">Cadet</option>
+                  <option value="Lookout" selected>Lookout</option>
+                  <option value="Navigator">Navigator</option>
+                  <option value="Captain">Captain</option>
+                </select>
+              </label>
+              <p class="form-error hidden" id="register-error">Please enter a player name (2–24 characters).</p>
+              <div class="overlay-buttons">
+                <button class="btn btn-primary" type="submit">Save Profile</button>
+                <button id="btn-register-back" class="btn btn-ghost" type="button">Back</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="overlay hidden" id="overlay-instructions" aria-live="polite">
+          <div class="overlay-card">
+            <p class="overlay-kicker">Field Manual</p>
+            <h2>Instructions</h2>
+            <p class="overlay-desc">
+              Pan the periscope across the 360° lighthouse horizon and lock onto
+              amber Fresnel beacons before the watch timer reaches zero.
             </p>
             <ul class="controls-list">
               <li><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> — Pan periscope</li>
+              <li><kbd>W</kbd> / <kbd>S</kbd>, <kbd>↑</kbd> / <kbd>↓</kbd>, or <kbd>Wheel</kbd> — Zoom optics</li>
               <li><kbd>Mouse</kbd> / <kbd>Touch Drag</kbd> — Aim reticle</li>
-              <li><kbd>W</kbd> / <kbd>S</kbd> or <kbd>Wheel</kbd> — Zoom optics</li>
               <li><kbd>Space</kbd> / <kbd>Click</kbd> — Lock beacon</li>
               <li><kbd>P</kbd> — Pause &nbsp;|&nbsp; <kbd>R</kbd> — Reset</li>
             </ul>
-            <button id="btn-start" class="btn btn-primary" type="button">Launch Periscope</button>
+            <div class="overlay-buttons">
+              <button id="btn-instructions-back" class="btn btn-primary" type="button">Back to Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay hidden" id="overlay-settings" aria-live="polite">
+          <div class="overlay-card compact">
+            <p class="overlay-kicker">Optics Calibration</p>
+            <h2>Settings</h2>
+            <div class="form-stack">
+              <label class="field">
+                <span>Watch Duration</span>
+                <select id="setting-duration">
+                  <option value="30">30 seconds</option>
+                  <option value="60" selected>60 seconds</option>
+                  <option value="90">90 seconds</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Default Zoom FOV</span>
+                <select id="setting-fov">
+                  <option value="70">70° (Telephoto)</option>
+                  <option value="90" selected>90° (Standard)</option>
+                  <option value="105">105° (Wide)</option>
+                </select>
+              </label>
+              <label class="field-inline">
+                <input id="setting-sway" type="checkbox" checked />
+                <span>Enable ocean horizon sway</span>
+              </label>
+              <div class="overlay-buttons">
+                <button id="btn-settings-save" class="btn btn-primary" type="button">Save</button>
+                <button id="btn-settings-back" class="btn btn-ghost" type="button">Back</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -74,10 +158,12 @@
             <p class="overlay-kicker">Watch Complete</p>
             <h2>Log Summary</h2>
             <p class="overlay-desc">
-              Beacons locked: <strong id="final-score">0</strong>
+              Beacons locked: <strong id="final-score">0</strong><br />
+              <span id="final-best-text">Best watch: 0</span>
             </p>
             <div class="overlay-buttons">
               <button id="btn-play-again" class="btn btn-primary" type="button">New Watch</button>
+              <button id="btn-gameover-menu" class="btn btn-ghost" type="button">Main Menu</button>
             </div>
           </div>
         </section>
@@ -85,7 +171,7 @@
     </main>
 
     <footer class="status-bar">
-      <span id="status-message">Ready — press Launch Periscope to begin Phase 02 watch.</span>
+      <span id="status-message">Ready — press Start Watch to begin Phase 03.</span>
       <span class="status-hint">Responsive 2D Optics Canvas</span>
     </footer>
   </div>
