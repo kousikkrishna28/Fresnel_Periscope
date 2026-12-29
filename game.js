@@ -208,6 +208,7 @@
     targets: [],
     ships: [],
     birds: [],
+    prisms: [],
   };
 
   function setStatus(text) {
@@ -251,6 +252,12 @@
       speed: 2.8 + (idx % 4) * 0.7,
       flapPhase: idx * 1.1,
     }));
+
+    objects.prisms = [
+      { id: 1, angle: -52, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+      { id: 2, angle: 42, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      { id: 3, angle: 96, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+    ];
   }
 
   function updateHUD() {
@@ -377,8 +384,43 @@
     };
   }
 
+  function rotatePrism(prism) {
+    if (!prism) return;
+    prism.targetAimDir = prism.targetAimDir === 1 ? -1 : 1;
+    state.pulseFlash = 0.85;
+    camera.shake = Math.min(6, camera.shake + 2);
+    setStatus(`Prism #${prism.id} redirected ${prism.targetAimDir > 0 ? "East →" : "← West"}.`);
+  }
+
+  function findPrismNearReticle() {
+    const cx = state.width * 0.5 + player.reticleOffsetX;
+    const horizonY = state.height * 0.54 + camera.swayY;
+    const cy = horizonY + player.reticleOffsetY;
+    const lensRadius = Math.min(state.width, state.height) * 0.44;
+
+    let best = null;
+    let bestDist = Infinity;
+    for (const prism of objects.prisms) {
+      const { deltaDeg, x: px } = angleToScreenX(prism.angle, state.width * 0.5, lensRadius);
+      if (Math.abs(deltaDeg) > camera.fov * 0.65) continue;
+      const py = horizonY - lensRadius * 0.08;
+      const dist = Math.hypot(cx - px, cy - py);
+      if (dist <= 44 && dist < bestDist) {
+        bestDist = dist;
+        best = prism;
+      }
+    }
+    return best;
+  }
+
   function attemptLock() {
     if (state.mode !== "playing") return;
+
+    const hitPrism = findPrismNearReticle();
+    if (hitPrism) {
+      rotatePrism(hitPrism);
+      return;
+    }
 
     const cx = state.width * 0.5 + player.reticleOffsetX;
     const horizonY = state.height * 0.54 + camera.swayY;
@@ -512,6 +554,32 @@
       updateHUD();
       setMode("gameover");
       return;
+    }
+
+    // Update prism stalks & reflected beam activation
+    const lhSweepDir = Math.sin(environment.lighthouse.beamPhase) >= 0 ? 1 : -1;
+    for (const prism of objects.prisms) {
+      prism.aimDir += (prism.targetAimDir - prism.aimDir) * Math.min(1, dt * 10);
+      const fromLighthouse = shortestAngleDelta(environment.lighthouse.angle, prism.angle);
+      const caught = (lhSweepDir > 0 && fromLighthouse > 0 && fromLighthouse < 110) ||
+        (lhSweepDir < 0 && fromLighthouse < 0 && fromLighthouse > -110);
+      prism.receiving = caught;
+      prism.glow += ((caught ? 1 : 0) - prism.glow) * Math.min(1, dt * 6);
+
+      if (caught && Math.abs(prism.aimDir) > 0.75) {
+        const dir = prism.aimDir > 0 ? 1 : -1;
+        for (const t of objects.targets) {
+          if (t.locked) continue;
+          const rel = shortestAngleDelta(prism.angle, t.angle);
+          if ((dir > 0 && rel > 6 && rel < 48) || (dir < 0 && rel < -6 && rel > -48)) {
+            t.locked = true;
+            state.score += 2;
+            camera.shake = Math.min(7, camera.shake + 3);
+            setStatus(`Beacon activated via Prism #${prism.id} (+2)!`);
+            updateHUD();
+          }
+        }
+      }
     }
 
     // Drifting beacons
@@ -781,6 +849,58 @@
     ctx.restore();
   }
 
+  function drawPrisms(cx, horizonY, r) {
+    for (const prism of objects.prisms) {
+      const { deltaDeg, x } = angleToScreenX(prism.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.72) continue;
+
+      const baseY = horizonY + 4;
+      const headY = horizonY - r * 0.11;
+
+      ctx.save();
+      // Reflected secondary beam
+      if (prism.glow > 0.08) {
+        const dir = prism.aimDir >= 0 ? 1 : -1;
+        const beamLen = r * 0.78;
+        const bg = ctx.createLinearGradient(x, headY, x + dir * beamLen, headY);
+        bg.addColorStop(0, `rgba(82, 229, 207, ${0.42 * prism.glow})`);
+        bg.addColorStop(1, "rgba(82, 229, 207, 0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(x, headY - 4);
+        ctx.lineTo(x + dir * beamLen, headY - 24);
+        ctx.lineTo(x + dir * beamLen, headY + 24);
+        ctx.lineTo(x, headY + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Vertical stalk
+      ctx.strokeStyle = "#8fb4bd";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, baseY);
+      ctx.lineTo(x, headY + 10);
+      ctx.stroke();
+
+      // Rotatable triangular Fresnel prism crystal
+      ctx.translate(x, headY);
+      ctx.rotate(prism.aimDir > 0 ? 0.25 : -0.25);
+      ctx.fillStyle = prism.glow > 0.35 ? "rgba(82, 229, 207, 0.9)" : "rgba(180, 232, 238, 0.65)";
+      ctx.strokeStyle = prism.glow > 0.35 ? "#fff8d6" : "#52e5cf";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(13, 10);
+      ctx.lineTo(-13, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function drawTargets(cx, horizonY, r) {
     for (const target of objects.targets) {
       const { deltaDeg, x } = angleToScreenX(target.angle, cx, r);
@@ -943,6 +1063,7 @@
 
     drawSkyAndSea(cx, cy, horizonY, lensRadius);
     drawIslandsAndLighthouse(cx, horizonY, lensRadius);
+    drawPrisms(cx, horizonY, lensRadius);
     drawShipsAndBirds(cx, horizonY, lensRadius);
     drawBearingTicks(cx, horizonY, lensRadius);
     drawTargets(cx, horizonY, lensRadius);
@@ -1008,6 +1129,10 @@
 
     if (e.code === "Space" && state.mode === "playing") {
       attemptLock();
+    } else if (e.code === "KeyE" && state.mode === "playing") {
+      const p = findPrismNearReticle();
+      if (p) rotatePrism(p);
+      else setStatus("Aim reticle over a prism stalk and press E to rotate.");
     } else if (e.code === "KeyP") {
       togglePause();
     } else if (e.code === "KeyR") {
