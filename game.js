@@ -3,6 +3,7 @@
 
   const PLAYER_STORAGE_KEY = "fresnel_periscope_player_v1";
   const SETTINGS_STORAGE_KEY = "fresnel_periscope_settings_v1";
+  const SCOREBOARD_STORAGE_KEY = "fresnel_periscope_scoreboard_v1";
   const DEFAULT_WATCH_DURATION = 60;
   const WORLD_DEGREES = 360;
   const DEFAULT_FOV = 90;
@@ -40,8 +41,12 @@
   const overlayInstructions = document.getElementById("overlay-instructions");
   const overlaySettings = document.getElementById("overlay-settings");
   const overlayPause = document.getElementById("overlay-pause");
+  const overlayScoreboard = document.getElementById("overlay-scoreboard");
   const overlayVictory = document.getElementById("overlay-victory");
   const overlayGameOver = document.getElementById("overlay-gameover");
+
+  const scoreboardBody = document.getElementById("scoreboard-body");
+  const scoreboardReward = document.getElementById("scoreboard-reward");
 
   const menuPlayerNameEl = document.getElementById("menu-player-name");
   const menuPlayerBestEl = document.getElementById("menu-player-best");
@@ -65,6 +70,9 @@
   const btnOpenRegister = document.getElementById("btn-open-register");
   const btnOpenInstructions = document.getElementById("btn-open-instructions");
   const btnOpenSettings = document.getElementById("btn-open-settings");
+  const btnOpenScoreboard = document.getElementById("btn-open-scoreboard");
+  const btnScoreboardReplay = document.getElementById("btn-scoreboard-replay");
+  const btnScoreboardBack = document.getElementById("btn-scoreboard-back");
   const btnRegisterBack = document.getElementById("btn-register-back");
   const btnInstructionsBack = document.getElementById("btn-instructions-back");
   const btnSettingsSave = document.getElementById("btn-settings-save");
@@ -136,6 +144,37 @@
     { duration: DEFAULT_WATCH_DURATION, defaultFov: DEFAULT_FOV, swayEnabled: true },
     loadJSON(SETTINGS_STORAGE_KEY, {})
   );
+
+  const scoreboard = Array.isArray(loadJSON(SCOREBOARD_STORAGE_KEY, []))
+    ? loadJSON(SCOREBOARD_STORAGE_KEY, [])
+    : [];
+
+  function renderScoreboardUI() {
+    if (!scoreboardBody) return;
+    scoreboardBody.innerHTML = "";
+    const clearedFinal = (profile.unlockedLevel || 1) >= 5 && (profile.levelBest && profile.levelBest[5] > 0);
+    if (scoreboardReward) {
+      scoreboardReward.textContent = clearedFinal
+        ? "🏆 Reward Unlocked: Grand Lighthouse Keeper"
+        : "Clear Level 05 to unlock the Grand Lighthouse Keeper reward.";
+    }
+    if (scoreboard.length === 0) {
+      scoreboardBody.innerHTML = '<tr><td colspan="5" style="padding:10px 4px;color:#8fb4bd;text-align:center;">No watches logged yet.</td></tr>';
+      return;
+    }
+    scoreboard.slice(0, 10).forEach((entry, idx) => {
+      const tr = document.createElement("tr");
+      tr.style.borderBottom = "1px solid rgba(114,214,219,0.1)";
+      tr.innerHTML = `
+        <td style="padding:6px 4px;color:#8fb4bd;">${idx + 1}</td>
+        <td style="padding:6px 4px;">${entry.name}</td>
+        <td style="padding:6px 4px;">L0${entry.level}</td>
+        <td style="padding:6px 4px;color:#ffbe55;">${"★".repeat(entry.stars)}${"☆".repeat(3 - entry.stars)}</td>
+        <td style="padding:6px 4px;text-align:right;font-family:var(--font-mono);color:#52e5cf;">${entry.score}</td>
+      `;
+      scoreboardBody.appendChild(tr);
+    });
+  }
 
   function syncProfileUI() {
     if (profile.name) {
@@ -542,6 +581,7 @@
     overlayRegister.classList.toggle("hidden", nextMode !== "register");
     overlayInstructions.classList.toggle("hidden", nextMode !== "instructions");
     overlaySettings.classList.toggle("hidden", nextMode !== "settings");
+    if (overlayScoreboard) overlayScoreboard.classList.toggle("hidden", nextMode !== "scoreboard");
     overlayPause.classList.toggle("hidden", nextMode !== "paused");
     if (overlayVictory) overlayVictory.classList.toggle("hidden", nextMode !== "victory");
     overlayGameOver.classList.toggle("hidden", nextMode !== "gameover");
@@ -561,6 +601,9 @@
     } else if (nextMode === "settings") {
       syncSettingsUI();
       setStatus("Adjust watch duration, default zoom, and horizon sway.");
+    } else if (nextMode === "scoreboard") {
+      renderScoreboardUI();
+      setStatus("Viewing saved harbor scoreboard.");
     } else if (nextMode === "playing") {
       setStatus("Watch active — pan, zoom (W/S), and lock Fresnel beacons.");
     } else if (nextMode === "paused") {
@@ -593,6 +636,16 @@
         profile.bestScore = totalScore;
       }
       saveJSON(PLAYER_STORAGE_KEY, profile);
+
+      scoreboard.push({
+        name: profile.name ? `${profile.rank} ${profile.name}` : "Guest Lookout",
+        level: state.level,
+        stars,
+        score: totalScore,
+      });
+      scoreboard.sort((a, b) => b.score - a.score);
+      if (scoreboard.length > 10) scoreboard.length = 10;
+      saveJSON(SCOREBOARD_STORAGE_KEY, scoreboard);
 
       const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
       const breakdownStr = `Time +${timeBonus} • Stealth +${stealthBonus} • Hits ${state.perf.hitsTaken}`;
@@ -1935,6 +1988,9 @@
   btnOpenRegister.addEventListener("click", () => setMode("register"));
   btnOpenInstructions.addEventListener("click", () => setMode("instructions"));
   btnOpenSettings.addEventListener("click", () => setMode("settings"));
+  if (btnOpenScoreboard) btnOpenScoreboard.addEventListener("click", () => setMode("scoreboard"));
+  if (btnScoreboardReplay) btnScoreboardReplay.addEventListener("click", () => resetGame(true));
+  if (btnScoreboardBack) btnScoreboardBack.addEventListener("click", () => setMode("menu"));
   btnRegisterBack.addEventListener("click", () => setMode("menu"));
   btnInstructionsBack.addEventListener("click", () => setMode("menu"));
   btnSettingsBack.addEventListener("click", () => setMode("menu"));

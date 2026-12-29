@@ -1,11 +1,12 @@
-# Fresnel Periscope — Phase 16 (HUD & Screens)
+# Fresnel Periscope — Phase 17 (Final Scoreboard & Rewards)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 16: Complete HUD & End-State Screens
-- **Top HUD**: Bearing, Score, **Objective** (`x/y` receivers or `EXIT OPEN`), Timer, Level badge, Pause/Resume, and Reset
-- **Dedicated Screens**: Main Menu, Register, Instructions, Settings, Pause/Resume, **Victory** (with stars, breakdown, **Next Level**, Replay, Menu), and **Game Over**
-- Preserves all 5 levels (`Coastal Shore`, `Dark Cliff Caves`, `Abandoned Harbor`, `Stormy Coastal Fortress`, `Grand Final Lighthouse`) and `localStorage` persistence (`unlockedLevel`, `lastLevel`, `levelBest`, `totalStars`)
+## Phase 17: Final Scoreboard & Completion Reward
+- Persistent **Top-10 Scoreboard** saved to `localStorage` (`fresnel_periscope_scoreboard_v1`) with officer name, completed level, star rating, and total score
+- **Grand Lighthouse Keeper** completion reward badge unlocked upon clearing Level 05
+- **Replay** and **Main Menu** actions directly from the Scoreboard, Victory, and Game Over screens
+- Preserves all 5 levels (`01`–`05`) and all Phase 01–16 systems
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)

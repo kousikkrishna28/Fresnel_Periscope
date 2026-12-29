@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fresnel Periscope — Phase 16</title>
+  <title>Fresnel Periscope — Phase 17</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -66,7 +66,8 @@
               <button id="btn-level-5" class="btn btn-ghost btn-lg" type="button">Level 05: Final Lighthouse</button>
               <button id="btn-open-register" class="btn btn-ghost" type="button">Register</button>
               <button id="btn-open-instructions" class="btn btn-ghost" type="button">Instructions</button>
-              <button id="btn-open-settings" class="btn btn-ghost btn-lg" type="button">Settings</button>
+              <button id="btn-open-settings" class="btn btn-ghost" type="button">Settings</button>
+              <button id="btn-open-scoreboard" class="btn btn-ghost" type="button">Scoreboard</button>
             </div>
           </div>
         </section>
@@ -153,6 +154,32 @@
           </div>
         </section>
 
+        <section class="overlay hidden" id="overlay-scoreboard" aria-live="polite">
+          <div class="overlay-card">
+            <p class="overlay-kicker">Harbor Records</p>
+            <h2>Final Scoreboard</h2>
+            <p class="overlay-desc" id="scoreboard-reward" style="color:#ffbe55;margin-bottom:10px;"></p>
+            <div style="max-height:220px;overflow-y:auto;margin-bottom:16px;">
+              <table style="width:100%;border-collapse:collapse;font-size:0.8rem;text-align:left;">
+                <thead>
+                  <tr style="border-bottom:1px solid rgba(114,214,219,0.25);color:#8fb4bd;">
+                    <th style="padding:6px 4px;">#</th>
+                    <th style="padding:6px 4px;">Officer</th>
+                    <th style="padding:6px 4px;">Lvl</th>
+                    <th style="padding:6px 4px;">Stars</th>
+                    <th style="padding:6px 4px;text-align:right;">Score</th>
+                  </tr>
+                </thead>
+                <tbody id="scoreboard-body"></tbody>
+              </table>
+            </div>
+            <div class="overlay-buttons">
+              <button id="btn-scoreboard-replay" class="btn btn-primary" type="button">Replay</button>
+              <button id="btn-scoreboard-back" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
         <section class="overlay hidden" id="overlay-pause" aria-live="polite">
           <div class="overlay-card compact">
             <p class="overlay-kicker">Watch Suspended</p>
@@ -202,7 +229,7 @@
     </main>
 
     <footer class="status-bar">
-      <span id="status-message">Ready — select Levels 01–05 or Continue Game (Phase 16).</span>
+      <span id="status-message">Ready — select Levels 01–05, Continue, or Scoreboard (Phase 17).</span>
       <span class="status-hint">Responsive 2D Optics Canvas</span>
     </footer>
   </div>
