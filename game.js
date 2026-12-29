@@ -51,6 +51,7 @@
   const btnLevel2 = document.getElementById("btn-level-2");
   const btnLevel3 = document.getElementById("btn-level-3");
   const btnLevel4 = document.getElementById("btn-level-4");
+  const btnLevel5 = document.getElementById("btn-level-5");
   const btnOpenRegister = document.getElementById("btn-open-register");
   const btnOpenInstructions = document.getElementById("btn-open-instructions");
   const btnOpenSettings = document.getElementById("btn-open-settings");
@@ -275,7 +276,58 @@
       flapPhase: idx * 1.1,
     }));
 
-    if (state.level === 4) {
+    environment.lighthouse.towerHeight = state.level === 5 ? 0.4 : 0.26;
+    environment.lighthouse.beamSpeed = state.level === 5 ? 1.25 : 0.9;
+
+    if (state.level === 5) {
+      // Level 05: Grand Final Lighthouse — massive tower, all mechanics combined
+      environment.fogBands = [
+        { angle: -116, widthDeg: 38, speed: 4.6, density: 0.84, yOffset: -0.02 },
+        { angle: -56, widthDeg: 40, speed: -4.2, density: 0.86, yOffset: 0.02 },
+        { angle: 8, widthDeg: 36, speed: 4.0, density: 0.82, yOffset: -0.01 },
+        { angle: 66, widthDeg: 42, speed: -4.4, density: 0.88, yOffset: 0.03 },
+        { angle: 118, widthDeg: 34, speed: 4.1, density: 0.8, yOffset: 0.01 },
+      ];
+
+      objects.prisms = [
+        { id: 1, angle: -120, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: -86, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 3, angle: -50, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 4, angle: -10, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 5, angle: 32, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 6, angle: 72, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 7, angle: 108, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
+
+      objects.obstacles = [
+        { angle: -102, width: 22, height: 0.31, moveSpeed: 16, minAngle: -126, maxAngle: -80, dir: 1 },
+        { angle: -42, width: 20, height: 0.29, moveSpeed: 15, minAngle: -64, maxAngle: -20, dir: -1 },
+        { angle: 12, width: 21, height: 0.3, moveSpeed: 17, minAngle: -8, maxAngle: 34, dir: 1 },
+        { angle: 58, width: 20, height: 0.32, moveSpeed: 16, minAngle: 38, maxAngle: 78, dir: -1 },
+        { angle: 102, width: 21, height: 0.29, moveSpeed: 15, minAngle: 82, maxAngle: 120, dir: 1 },
+      ];
+
+      objects.corridors = [
+        { startAngle: -92, endAngle: -78 },
+        { startAngle: 64, endAngle: 80 },
+      ];
+
+      objects.receivers = [
+        { id: 1, angle: -68, charge: 0, activated: false },
+        { id: 2, angle: -28, charge: 0, activated: false },
+        { id: 3, angle: 52, charge: 0, activated: false },
+        { id: 4, angle: 90, charge: 0, activated: false },
+      ];
+
+      objects.sentries = [
+        { angle: -108, minAngle: -130, maxAngle: -76, dir: 1, speed: 30, coneDeg: 16, alert: false },
+        { angle: -36, minAngle: -62, maxAngle: -10, dir: -1, speed: 28, coneDeg: 15, alert: false },
+        { angle: 40, minAngle: 12, maxAngle: 68, dir: 1, speed: 31, coneDeg: 16, alert: false },
+        { angle: 108, minAngle: 78, maxAngle: 132, dir: -1, speed: 32, coneDeg: 16, alert: false },
+      ];
+
+      objects.exitGate = { angle: 130, unlocked: false, pulse: 0 };
+    } else if (state.level === 4) {
       // Level 04: Stormy Coastal Fortress — multi-prism, strong fog, faster sentries, moving barriers
       environment.fogBands = [
         { angle: -102, widthDeg: 40, speed: 4.4, density: 0.82, yOffset: -0.02 },
@@ -903,6 +955,16 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(cx - r, cy - r, r * 2, horizonY - (cy - r));
 
+    if (state.level === 5) {
+      // Final Lighthouse twilight aurora accent
+      const ag = ctx.createLinearGradient(cx - r, cy - r, cx + r, horizonY);
+      ag.addColorStop(0, "rgba(82, 229, 207, 0.14)");
+      ag.addColorStop(0.5, "rgba(255, 190, 85, 0.10)");
+      ag.addColorStop(1, "rgba(184, 67, 59, 0.08)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(cx - r, cy - r, r * 2, horizonY - (cy - r));
+    }
+
     // Stars
     for (const star of environment.stars) {
       const { deltaDeg, x } = angleToScreenX(star.angle, cx, r);
@@ -1481,6 +1543,9 @@
     let text;
     if (objects.exitGate.unlocked) {
       text = `OBJECTIVE: Aim at Safe Exit (+${exitDeg}°) & Press Space/Click`;
+    } else if (state.level === 5) {
+      const done = objects.receivers.filter((rec) => rec.activated).length;
+      text = `FINAL LEVEL 05: Grand Lighthouse — Receivers (${done}/${objects.receivers.length})`;
     } else if (state.level === 4) {
       const done = objects.receivers.filter((rec) => rec.activated).length;
       text = `LEVEL 04: Stormy Fortress — Power Receivers (${done}/${objects.receivers.length})`;
@@ -1594,7 +1659,58 @@
       ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
     }
 
-    if (state.level === 4) {
+    environment.lighthouse.towerHeight = state.level === 5 ? 0.4 : 0.26;
+    environment.lighthouse.beamSpeed = state.level === 5 ? 1.25 : 0.9;
+
+    if (state.level === 5) {
+      // Level 05: Grand Final Lighthouse — massive tower, all mechanics combined
+      environment.fogBands = [
+        { angle: -116, widthDeg: 38, speed: 4.6, density: 0.84, yOffset: -0.02 },
+        { angle: -56, widthDeg: 40, speed: -4.2, density: 0.86, yOffset: 0.02 },
+        { angle: 8, widthDeg: 36, speed: 4.0, density: 0.82, yOffset: -0.01 },
+        { angle: 66, widthDeg: 42, speed: -4.4, density: 0.88, yOffset: 0.03 },
+        { angle: 118, widthDeg: 34, speed: 4.1, density: 0.8, yOffset: 0.01 },
+      ];
+
+      objects.prisms = [
+        { id: 1, angle: -120, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: -86, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 3, angle: -50, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 4, angle: -10, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 5, angle: 32, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 6, angle: 72, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 7, angle: 108, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
+
+      objects.obstacles = [
+        { angle: -102, width: 22, height: 0.31, moveSpeed: 16, minAngle: -126, maxAngle: -80, dir: 1 },
+        { angle: -42, width: 20, height: 0.29, moveSpeed: 15, minAngle: -64, maxAngle: -20, dir: -1 },
+        { angle: 12, width: 21, height: 0.3, moveSpeed: 17, minAngle: -8, maxAngle: 34, dir: 1 },
+        { angle: 58, width: 20, height: 0.32, moveSpeed: 16, minAngle: 38, maxAngle: 78, dir: -1 },
+        { angle: 102, width: 21, height: 0.29, moveSpeed: 15, minAngle: 82, maxAngle: 120, dir: 1 },
+      ];
+
+      objects.corridors = [
+        { startAngle: -92, endAngle: -78 },
+        { startAngle: 64, endAngle: 80 },
+      ];
+
+      objects.receivers = [
+        { id: 1, angle: -68, charge: 0, activated: false },
+        { id: 2, angle: -28, charge: 0, activated: false },
+        { id: 3, angle: 52, charge: 0, activated: false },
+        { id: 4, angle: 90, charge: 0, activated: false },
+      ];
+
+      objects.sentries = [
+        { angle: -108, minAngle: -130, maxAngle: -76, dir: 1, speed: 30, coneDeg: 16, alert: false },
+        { angle: -36, minAngle: -62, maxAngle: -10, dir: -1, speed: 28, coneDeg: 15, alert: false },
+        { angle: 40, minAngle: 12, maxAngle: 68, dir: 1, speed: 31, coneDeg: 16, alert: false },
+        { angle: 108, minAngle: 78, maxAngle: 132, dir: -1, speed: 32, coneDeg: 16, alert: false },
+      ];
+
+      objects.exitGate = { angle: 130, unlocked: false, pulse: 0 };
+    } else if (state.level === 4) {
       const lightning = Math.sin(state.elapsed * 0.9) > 0.985 || Math.sin(state.elapsed * 2.3) > 0.992;
       if (lightning) {
         ctx.fillStyle = "rgba(220, 244, 255, 0.22)";
@@ -1718,6 +1834,10 @@
   });
   btnLevel4.addEventListener("click", () => {
     state.level = 4;
+    resetGame(true);
+  });
+  btnLevel5.addEventListener("click", () => {
+    state.level = 5;
     resetGame(true);
   });
   btnOpenRegister.addEventListener("click", () => setMode("register"));
