@@ -1,12 +1,16 @@
-# Fresnel Periscope — Phase 17 (Final Scoreboard & Rewards)
+# Fresnel Periscope — Phase 18 (Final Polish)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 17: Final Scoreboard & Completion Reward
-- Persistent **Top-10 Scoreboard** saved to `localStorage` (`fresnel_periscope_scoreboard_v1`) with officer name, completed level, star rating, and total score
-- **Grand Lighthouse Keeper** completion reward badge unlocked upon clearing Level 05
-- **Replay** and **Main Menu** actions directly from the Scoreboard, Victory, and Game Over screens
-- Preserves all 5 levels (`01`–`05`) and all Phase 01–16 systems
+## Highlights (Phases 01–18)
+- **5 Unique Levels** with distinct sky/lighting palettes:
+  1. **Coastal Shore** — 2 prisms, 1 receiver, wide safe corridor, exit `+096°`
+  2. **Dark Cliff Caves** — 4 prisms, cliff pillars, dense fog, 2 sentries, 2 receivers, exit `+118°`
+  3. **Abandoned Harbor** — 5 prisms, moving dock/barge obstacles, 3 fog bands, 3 sentries, 3 receivers, exit `+124°`
+  4. **Stormy Coastal Fortress** — 6 prisms, storm lightning, fast obstacles & sentries, 3 receivers, exit `+126°`
+  5. **Grand Final Lighthouse** — massive tower, twilight aurora, 7 prisms, 5 fog bands, 4 sentries, 4 receivers, exit `+130°`
+- **Optics & Core Gameplay**: rotatable prism stalks, beam reflection, beacon activation, safe light corridors, patrolling sentries, 3s delayed shadow hazard, and moving sea fog bands with optical refraction shimmer.
+- **Full UI & Persistence**: Main Menu, Continue Game, Player Registration, Instructions, Settings, Pause/Resume, Victory, Game Over, Top-10 Scoreboard, Star Ratings (`1–3 ★`), Time & Stealth bonuses, and `localStorage` persistence.
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)

@@ -1086,10 +1086,18 @@
   }
 
   function drawSkyAndSea(cx, cy, horizonY, r) {
+    const palettes = {
+      1: ["#040d17", "#0d2a3d", "#21586e"],
+      2: ["#030712", "#0b1a30", "#193852"],
+      3: ["#061019", "#132938", "#274a5a"],
+      4: ["#050b14", "#122136", "#233c54"],
+      5: ["#040814", "#10213a", "#2b5266"],
+    };
+    const [topCol, midCol, horCol] = palettes[state.level] || palettes[1];
     const skyGrad = ctx.createLinearGradient(0, cy - r, 0, horizonY);
-    skyGrad.addColorStop(0, "#040d17");
-    skyGrad.addColorStop(0.65, "#0d2a3d");
-    skyGrad.addColorStop(1, "#21586e");
+    skyGrad.addColorStop(0, topCol);
+    skyGrad.addColorStop(0.65, midCol);
+    skyGrad.addColorStop(1, horCol);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(cx - r, cy - r, r * 2, horizonY - (cy - r));
 
@@ -1864,8 +1872,8 @@
 
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(82, 229, 207, 0.5)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = objects.exitGate.unlocked ? "rgba(255, 190, 85, 0.85)" : "rgba(82, 229, 207, 0.5)";
+    ctx.lineWidth = objects.exitGate.unlocked ? 3.5 : 3;
     ctx.beginPath();
     ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
     ctx.stroke();
