@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fresnel Periscope — Phase 01</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar" aria-label="Game status bar">
+      <div class="hud-brand">
+        <span class="phase-badge">PHASE 01</span>
+        <h1 class="game-title">Fresnel Periscope</h1>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">Bearing</span>
+          <span class="metric-value" id="hud-bearing">000°</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Beacons</span>
+          <span class="metric-value" id="hud-score">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Time</span>
+          <span class="metric-value" id="hud-time">60s</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-pause" class="btn btn-ghost" type="button" disabled>Pause</button>
+        <button id="btn-restart" class="btn btn-ghost" type="button">Reset</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="game-canvas" aria-label="Fresnel Periscope 2D game canvas"></canvas>
+
+        <section class="overlay" id="overlay-menu" aria-live="polite">
+          <div class="overlay-card">
+            <p class="overlay-kicker">Optics Foundation • 2D Canvas</p>
+            <h2>Fresnel Periscope</h2>
+            <p class="overlay-desc">
+              Sweep the horizon through a stepped Fresnel lens, align the reticle
+              with drifting signal beacons, and lock them before the watch ends.
+            </p>
+            <ul class="controls-list">
+              <li><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> — Pan periscope</li>
+              <li><kbd>Mouse</kbd> / <kbd>Touch Drag</kbd> — Aim reticle</li>
+              <li><kbd>Space</kbd> / <kbd>Click</kbd> — Lock beacon</li>
+              <li><kbd>P</kbd> — Pause &nbsp;|&nbsp; <kbd>R</kbd> — Reset</li>
+            </ul>
+            <button id="btn-start" class="btn btn-primary" type="button">Launch Periscope</button>
+          </div>
+        </section>
+
+        <section class="overlay hidden" id="overlay-pause" aria-live="polite">
+          <div class="overlay-card compact">
+            <p class="overlay-kicker">Watch Suspended</p>
+            <h2>Paused</h2>
+            <div class="overlay-buttons">
+              <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-pause-restart" class="btn btn-ghost" type="button">Restart</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay hidden" id="overlay-gameover" aria-live="polite">
+          <div class="overlay-card compact">
+            <p class="overlay-kicker">Watch Complete</p>
+            <h2>Log Summary</h2>
+            <p class="overlay-desc">
+              Beacons locked: <strong id="final-score">0</strong>
+            </p>
+            <div class="overlay-buttons">
+              <button id="btn-play-again" class="btn btn-primary" type="button">New Watch</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="status-bar">
+      <span id="status-message">Ready — press Launch Periscope to begin Phase 01 watch.</span>
+      <span class="status-hint">Responsive 2D Optics Canvas</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
