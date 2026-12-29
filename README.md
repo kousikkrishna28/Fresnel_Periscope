@@ -1,12 +1,12 @@
-# Fresnel Periscope — Phase 14 (Scoring & Stars)
+# Fresnel Periscope — Phase 15 (Save & Continue)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 14: Scoring, Stars & Bonuses
-- **Base Points**: lock beacons (`+1`), prism-activated beacons (`+2`), receivers (`+3`), exit clear (`+10`)
-- **Completion Bonuses**: **Time Bonus** (`+1` per second left) and **Stealth Bonus** (`+15` for zero hits)
-- **Star Rating (`1–3 ★`)**: awarded based on completion, hits taken, and remaining time; saved to `localStorage` (`totalStars` & `bestScore`)
-- Preserves all 5 playable levels (`Coastal Shore`, `Dark Cliff Caves`, `Abandoned Harbor`, `Stormy Coastal Fortress`, `Grand Final Lighthouse`) and all Phase 01–13 systems
+## Phase 15: Reliable LocalStorage Persistence
+- Saves **player registration** (`name`, `rank`), **unlocked levels** (`unlockedLevel`), **per-level best scores** (`levelBest`), **overall best score**, **total stars**, and **last played level** (`lastLevel`)
+- **Continue Game** button on the Main Menu jumps directly back to the player's latest unlocked level
+- Locked levels display a lock state (`🔒`) until the previous level is cleared
+- Preserves **Restart** across HUD Reset, Pause Restart, and New Watch, plus all 5 levels and Phase 01–14 features
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)

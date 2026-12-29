@@ -49,6 +49,7 @@
   const settingSway = document.getElementById("setting-sway");
 
   const btnStart = document.getElementById("btn-start");
+  const btnContinue = document.getElementById("btn-continue");
   const btnLevel1 = document.getElementById("btn-level-1");
   const btnLevel2 = document.getElementById("btn-level-2");
   const btnLevel3 = document.getElementById("btn-level-3");
@@ -117,7 +118,7 @@
   }
 
   const profile = Object.assign(
-    { name: "", rank: "Lookout", bestScore: 0, gamesPlayed: 0, totalStars: 0 },
+    { name: "", rank: "Lookout", bestScore: 0, gamesPlayed: 0, totalStars: 0, unlockedLevel: 1, lastLevel: 1, levelBest: {} },
     loadJSON(PLAYER_STORAGE_KEY, {})
   );
 
@@ -135,6 +136,26 @@
     menuPlayerBestEl.textContent = `Best: ${profile.bestScore}`;
     inputPlayerName.value = profile.name;
     inputPlayerRank.value = profile.rank;
+
+    const unlocked = Math.max(1, Math.min(5, Number(profile.unlockedLevel) || 1));
+    const last = Math.max(1, Math.min(unlocked, Number(profile.lastLevel) || 1));
+    if (btnContinue) {
+      btnContinue.textContent = `Continue Game (Level 0${last})`;
+      btnContinue.disabled = false;
+    }
+    const levelBtns = [
+      { btn: btnLevel1, lvl: 1, label: "Level 01: Shore" },
+      { btn: btnLevel2, lvl: 2, label: "Level 02: Caves" },
+      { btn: btnLevel3, lvl: 3, label: "Level 03: Harbor" },
+      { btn: btnLevel4, lvl: 4, label: "Level 04: Fortress" },
+      { btn: btnLevel5, lvl: 5, label: "Level 05: Final Lighthouse" },
+    ];
+    for (const item of levelBtns) {
+      if (!item.btn) continue;
+      const locked = item.lvl > unlocked;
+      item.btn.disabled = locked;
+      item.btn.textContent = locked ? `🔒 ${item.label}` : item.label;
+    }
   }
 
   function syncSettingsUI() {
@@ -540,6 +561,15 @@
 
       profile.gamesPlayed += 1;
       profile.totalStars = (profile.totalStars || 0) + stars;
+      profile.lastLevel = state.level;
+      if (!profile.levelBest || typeof profile.levelBest !== "object") profile.levelBest = {};
+      if (totalScore > (profile.levelBest[state.level] || 0)) {
+        profile.levelBest[state.level] = totalScore;
+      }
+      if (state.perf.levelCleared && state.level < 5) {
+        profile.unlockedLevel = Math.max(profile.unlockedLevel || 1, state.level + 1);
+        profile.lastLevel = state.level + 1;
+      }
       if (totalScore > profile.bestScore) {
         profile.bestScore = totalScore;
       }
@@ -1847,6 +1877,13 @@
   });
 
   btnStart.addEventListener("click", () => resetGame(true));
+  if (btnContinue) {
+    btnContinue.addEventListener("click", () => {
+      const unlocked = Math.max(1, Math.min(5, Number(profile.unlockedLevel) || 1));
+      state.level = Math.max(1, Math.min(unlocked, Number(profile.lastLevel) || 1));
+      resetGame(true);
+    });
+  }
   btnLevel1.addEventListener("click", () => {
     state.level = 1;
     resetGame(true);
