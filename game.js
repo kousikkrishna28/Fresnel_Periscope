@@ -948,22 +948,47 @@
       return;
     }
 
-    // Update prism stalks & reflected beam activation
+    // Update prism stalks & multi-hop reflected beam propagation
     const lhSweepDir = Math.sin(environment.lighthouse.beamPhase) >= 0 ? 1 : -1;
+    const directReach = state.level === 5 ? 150 : 120;
+
+    // Pass 1: smooth prism rotation & direct lighthouse beam capture
     for (const prism of objects.prisms) {
       prism.aimDir += (prism.targetAimDir - prism.aimDir) * Math.min(1, dt * 10);
       const fromLighthouse = shortestAngleDelta(environment.lighthouse.angle, prism.angle);
-      const caught = (lhSweepDir > 0 && fromLighthouse > 0 && fromLighthouse < 110) ||
-        (lhSweepDir < 0 && fromLighthouse < 0 && fromLighthouse > -110);
-      prism.receiving = caught;
-      prism.glow += ((caught ? 1 : 0) - prism.glow) * Math.min(1, dt * 6);
+      prism.receiving = (lhSweepDir > 0 && fromLighthouse > 0 && fromLighthouse <= directReach) ||
+        (lhSweepDir < 0 && fromLighthouse < 0 && fromLighthouse >= -directReach);
+    }
 
-      if (caught && Math.abs(prism.aimDir) > 0.75) {
+    // Pass 2: prism-to-prism ray propagation (up to 3 bounces so chains light up)
+    for (let bounce = 0; bounce < 3; bounce++) {
+      let changed = false;
+      for (const src of objects.prisms) {
+        if (!src.receiving || Math.abs(src.aimDir) < 0.5) continue;
+        const dir = src.aimDir > 0 ? 1 : -1;
+        for (const dst of objects.prisms) {
+          if (dst === src || dst.receiving) continue;
+          const rel = shortestAngleDelta(src.angle, dst.angle);
+          if ((dir > 0 && rel > 4 && rel <= 56) || (dir < 0 && rel < -4 && rel >= -56)) {
+            dst.receiving = true;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+
+    // Pass 3: update glow & activate beacons/receivers along every lit prism ray
+    for (const prism of objects.prisms) {
+      const caught = prism.receiving;
+      prism.glow += ((caught ? 1 : 0) - prism.glow) * Math.min(1, dt * 7);
+
+      if (caught && Math.abs(prism.aimDir) > 0.6) {
         const dir = prism.aimDir > 0 ? 1 : -1;
         for (const t of objects.targets) {
           if (t.locked) continue;
           const rel = shortestAngleDelta(prism.angle, t.angle);
-          if ((dir > 0 && rel > 6 && rel < 48) || (dir < 0 && rel < -6 && rel > -48)) {
+          if ((dir > 0 && rel > 6 && rel < 56) || (dir < 0 && rel < -6 && rel > -56)) {
             t.locked = true;
             state.score += 2;
             camera.shake = Math.min(7, camera.shake + 3);
@@ -972,12 +997,13 @@
           }
         }
 
-        // Charge Beacon Receivers with reflected prism beam
+        // Charge Beacon Receivers with reflected prism beam (fog softens speed slightly, never blocks)
+        const chargeRate = environment.inFog ? 0.5 : 0.72;
         for (const rec of objects.receivers) {
           if (rec.activated) continue;
           const rel = shortestAngleDelta(prism.angle, rec.angle);
-          if ((dir > 0 && rel > 4 && rel < 52) || (dir < 0 && rel < -4 && rel > -52)) {
-            rec.charge = Math.min(1, rec.charge + dt * 0.55);
+          if ((dir > 0 && rel > 4 && rel <= 62) || (dir < 0 && rel < -4 && rel >= -62)) {
+            rec.charge = Math.min(1, rec.charge + dt * chargeRate);
             if (rec.charge >= 1) {
               rec.activated = true;
               state.score += 3;
