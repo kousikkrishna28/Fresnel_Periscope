@@ -3,9 +3,13 @@
 
   const WATCH_DURATION = 60;
   const WORLD_DEGREES = 360;
-  const FOV_DEGREES = 90;
-  const PAN_SPEED_DEG = 85;
+  const DEFAULT_FOV = 90;
+  const MIN_FOV = 55;
+  const MAX_FOV = 105;
+  const PAN_ACCEL_DEG = 260;
+  const PAN_MAX_SPEED = 110;
   const TARGET_COUNT = 5;
+  const FIXED_DT = 1 / 60;
 
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
@@ -28,25 +32,6 @@
   const btnPauseRestart = document.getElementById("btn-pause-restart");
   const btnPlayAgain = document.getElementById("btn-play-again");
 
-  const state = {
-    mode: "menu", // menu | playing | paused | gameover
-    width: 0,
-    height: 0,
-    dpr: 1,
-    bearing: 0,
-    reticleOffsetX: 0,
-    reticleOffsetY: 0,
-    score: 0,
-    timeLeft: WATCH_DURATION,
-    elapsed: 0,
-    pulseFlash: 0,
-    keys: new Set(),
-    dragging: false,
-    lastPointerX: 0,
-    targets: [],
-    ripples: [],
-  };
-
   function normalizeDeg(deg) {
     return ((deg % WORLD_DEGREES) + WORLD_DEGREES) % WORLD_DEGREES;
   }
@@ -62,6 +47,92 @@
     return `${String(Math.round(normalizeDeg(deg)) % 360).padStart(3, "0")}°`;
   }
 
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function createSeededRandom(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  const rand = createSeededRandom(20261229);
+
+  // Core Phase 02 engine state
+  const state = {
+    mode: "menu", // menu | playing | paused | gameover
+    width: 0,
+    height: 0,
+    dpr: 1,
+    score: 0,
+    timeLeft: WATCH_DURATION,
+    elapsed: 0,
+    accumulator: 0,
+    pulseFlash: 0,
+    keys: new Set(),
+    dragging: false,
+    lastPointerX: 0,
+    ripples: [],
+  };
+
+  // Player (periscope observer)
+  const player = {
+    bearing: 0,
+    angularVel: 0,
+    reticleOffsetX: 0,
+    reticleOffsetY: 0,
+  };
+
+  // Smooth damped camera
+  const camera = {
+    bearing: 0,
+    fov: DEFAULT_FOV,
+    targetFov: DEFAULT_FOV,
+    shake: 0,
+    swayY: 0,
+  };
+
+  // Static & animated lighthouse world environment
+  const environment = {
+    stars: Array.from({ length: 46 }, () => ({
+      angle: rand() * WORLD_DEGREES,
+      elevation: 0.14 + rand() * 0.72,
+      size: 0.8 + rand() * 1.6,
+      twinklePhase: rand() * Math.PI * 2,
+    })),
+    clouds: Array.from({ length: 9 }, () => ({
+      angle: rand() * WORLD_DEGREES,
+      elevation: 0.22 + rand() * 0.32,
+      width: 55 + rand() * 65,
+      height: 12 + rand() * 10,
+      speed: 0.6 + rand() * 1.1,
+    })),
+    islands: [
+      { angle: 12, widthDeg: 44, peak: 0.18, color: "#0b2434" },
+      { angle: 82, widthDeg: 32, peak: 0.11, color: "#091e2c" },
+      { angle: 165, widthDeg: 52, peak: 0.15, color: "#0a2130" },
+      { angle: 258, widthDeg: 38, peak: 0.12, color: "#081c29" },
+      { angle: 318, widthDeg: 28, peak: 0.14, color: "#09202e" },
+    ],
+    moonAngle: 42,
+    lighthouse: {
+      angle: 14,
+      beamPhase: 0,
+      beamSpeed: 0.9,
+      towerHeight: 0.26,
+    },
+  };
+
+  // Game objects
+  const objects = {
+    targets: [],
+    ships: [],
+    birds: [],
+  };
+
   function setStatus(text) {
     statusMessage.textContent = text;
   }
@@ -76,7 +147,7 @@
 
     return {
       angle,
-      elevation: (Math.random() - 0.5) * 0.14, // relative to horizon
+      elevation: (Math.random() - 0.5) * 0.14,
       drift: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8),
       phase: Math.random() * Math.PI * 2,
       radius: 14 + Math.random() * 6,
@@ -85,15 +156,28 @@
     };
   }
 
-  function seedTargets() {
-    state.targets = [];
+  function seedWorldObjects() {
+    objects.targets = [];
     for (let i = 0; i < TARGET_COUNT; i++) {
-      state.targets.push(createTarget(state.targets));
+      objects.targets.push(createTarget(objects.targets));
     }
+
+    objects.ships = [
+      { angle: 58, speed: 2.1, size: 1.0, phase: 0.4 },
+      { angle: 196, speed: -1.6, size: 0.85, phase: 1.9 },
+      { angle: 294, speed: 1.4, size: 0.72, phase: 3.1 },
+    ];
+
+    objects.birds = Array.from({ length: 6 }, (_, idx) => ({
+      angle: (idx * 61 + 15) % WORLD_DEGREES,
+      elevation: 0.26 + (idx % 3) * 0.1,
+      speed: 2.8 + (idx % 4) * 0.7,
+      flapPhase: idx * 1.1,
+    }));
   }
 
   function updateHUD() {
-    hudBearing.textContent = formatBearing(state.bearing);
+    hudBearing.textContent = formatBearing(camera.bearing);
     hudScore.textContent = String(state.score);
     hudTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
   }
@@ -107,9 +191,9 @@
     btnPause.textContent = nextMode === "paused" ? "Resume" : "Pause";
 
     if (nextMode === "menu") {
-      setStatus("Ready — press Launch Periscope to begin Phase 01 watch.");
+      setStatus("Ready — press Launch Periscope to begin Phase 02 watch.");
     } else if (nextMode === "playing") {
-      setStatus("Watch active — sweep horizon and lock Fresnel beacons.");
+      setStatus("Watch active — pan, zoom (W/S), and lock Fresnel beacons.");
     } else if (nextMode === "paused") {
       setStatus("Watch paused.");
     } else if (nextMode === "gameover") {
@@ -119,46 +203,61 @@
   }
 
   function resetGame(startImmediately = false) {
-    state.bearing = 0;
-    state.reticleOffsetX = 0;
-    state.reticleOffsetY = 0;
+    player.bearing = 0;
+    player.angularVel = 0;
+    player.reticleOffsetX = 0;
+    player.reticleOffsetY = 0;
+
+    camera.bearing = 0;
+    camera.fov = DEFAULT_FOV;
+    camera.targetFov = DEFAULT_FOV;
+    camera.shake = 0;
+    camera.swayY = 0;
+
     state.score = 0;
     state.timeLeft = WATCH_DURATION;
+    state.accumulator = 0;
     state.pulseFlash = 0;
     state.ripples = [];
-    seedTargets();
+
+    seedWorldObjects();
     updateHUD();
     setMode(startImmediately ? "playing" : "menu");
   }
 
   function togglePause() {
-    if (state.mode === "playing") {
-      setMode("paused");
-    } else if (state.mode === "paused") {
-      setMode("playing");
-    }
+    if (state.mode === "playing") setMode("paused");
+    else if (state.mode === "paused") setMode("playing");
+  }
+
+  function angleToScreenX(angleDeg, cx, lensRadius) {
+    const deltaDeg = shortestAngleDelta(camera.bearing, angleDeg);
+    return {
+      deltaDeg,
+      x: cx + (deltaDeg / (camera.fov * 0.5)) * lensRadius,
+    };
   }
 
   function attemptLock() {
     if (state.mode !== "playing") return;
 
-    const cx = state.width * 0.5 + state.reticleOffsetX;
-    const horizonY = state.height * 0.54;
-    const cy = horizonY + state.reticleOffsetY;
+    const cx = state.width * 0.5 + player.reticleOffsetX;
+    const horizonY = state.height * 0.54 + camera.swayY;
+    const cy = horizonY + player.reticleOffsetY;
     const lensRadius = Math.min(state.width, state.height) * 0.44;
 
     state.pulseFlash = 1;
+    camera.shake = Math.min(8, camera.shake + 3.2);
     state.ripples.push({ x: cx, y: cy, radius: 10, maxRadius: 72, alpha: 0.9 });
 
     let bestTarget = null;
     let bestDist = Infinity;
 
-    for (const target of state.targets) {
+    for (const target of objects.targets) {
       if (target.locked) continue;
-      const deltaDeg = shortestAngleDelta(state.bearing, target.angle);
-      if (Math.abs(deltaDeg) > FOV_DEGREES * 0.65) continue;
+      const { deltaDeg, x: tx } = angleToScreenX(target.angle, state.width * 0.5, lensRadius);
+      if (Math.abs(deltaDeg) > camera.fov * 0.65) continue;
 
-      const tx = state.width * 0.5 + (deltaDeg / (FOV_DEGREES * 0.5)) * lensRadius;
       const ty = horizonY + target.elevation * lensRadius + Math.sin(state.elapsed * 2.2 + target.phase) * 4;
       const dist = Math.hypot(cx - tx, cy - ty);
       const hitRadius = target.radius + 26;
@@ -172,6 +271,7 @@
     if (bestTarget) {
       bestTarget.locked = true;
       state.score += 1;
+      camera.shake = 6.5;
       setStatus(`Beacon locked at ${formatBearing(bestTarget.angle)} (+1).`);
       updateHUD();
     } else {
@@ -194,12 +294,28 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function update(dt) {
+  function fixedUpdate(dt) {
     state.elapsed += dt;
 
+    // Environment motion always runs smoothly
+    environment.lighthouse.beamPhase += dt * environment.lighthouse.beamSpeed;
+    for (const cloud of environment.clouds) {
+      cloud.angle = normalizeDeg(cloud.angle + cloud.speed * dt);
+    }
+    for (const ship of objects.ships) {
+      ship.angle = normalizeDeg(ship.angle + ship.speed * dt);
+    }
+    for (const bird of objects.birds) {
+      bird.angle = normalizeDeg(bird.angle + bird.speed * dt);
+      bird.flapPhase += dt * 7.5;
+    }
+
+    // Visual pulses & ripples
     if (state.pulseFlash > 0) {
       state.pulseFlash = Math.max(0, state.pulseFlash - dt * 3.2);
     }
+    camera.shake = Math.max(0, camera.shake - dt * 22);
+    camera.swayY = Math.sin(state.elapsed * 0.9) * 2.2;
 
     for (let i = state.ripples.length - 1; i >= 0; i--) {
       const r = state.ripples[i];
@@ -208,18 +324,40 @@
       if (r.alpha <= 0) state.ripples.splice(i, 1);
     }
 
-    if (state.mode !== "playing") {
-      if (state.mode === "menu") {
-        state.bearing = normalizeDeg(state.bearing + dt * 8);
-      }
+    if (state.mode === "menu") {
+      player.bearing = normalizeDeg(player.bearing + dt * 7);
+      camera.bearing = player.bearing;
       return;
     }
 
+    if (state.mode !== "playing") return;
+
+    // Player angular acceleration & damping
     const left = state.keys.has("ArrowLeft") || state.keys.has("KeyA");
     const right = state.keys.has("ArrowRight") || state.keys.has("KeyD");
-    if (left) state.bearing = normalizeDeg(state.bearing - PAN_SPEED_DEG * dt);
-    if (right) state.bearing = normalizeDeg(state.bearing + PAN_SPEED_DEG * dt);
+    if (left) player.angularVel -= PAN_ACCEL_DEG * dt;
+    if (right) player.angularVel += PAN_ACCEL_DEG * dt;
 
+    if (!left && !right) {
+      player.angularVel *= Math.pow(0.08, dt);
+      if (Math.abs(player.angularVel) < 0.05) player.angularVel = 0;
+    }
+
+    player.angularVel = clamp(player.angularVel, -PAN_MAX_SPEED, PAN_MAX_SPEED);
+    player.bearing = normalizeDeg(player.bearing + player.angularVel * dt);
+
+    // Zoom control
+    const zoomIn = state.keys.has("KeyW") || state.keys.has("ArrowUp");
+    const zoomOut = state.keys.has("KeyS") || state.keys.has("ArrowDown");
+    if (zoomIn) camera.targetFov = clamp(camera.targetFov - 42 * dt, MIN_FOV, MAX_FOV);
+    if (zoomOut) camera.targetFov = clamp(camera.targetFov + 42 * dt, MIN_FOV, MAX_FOV);
+
+    // Smooth camera follow & FOV easing
+    const deltaBearing = shortestAngleDelta(camera.bearing, player.bearing);
+    camera.bearing = normalizeDeg(camera.bearing + deltaBearing * Math.min(1, dt * 10));
+    camera.fov += (camera.targetFov - camera.fov) * Math.min(1, dt * 8);
+
+    // Watch countdown
     state.timeLeft -= dt;
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
@@ -228,13 +366,14 @@
       return;
     }
 
-    for (let i = 0; i < state.targets.length; i++) {
-      const t = state.targets[i];
+    // Drifting beacons
+    for (let i = 0; i < objects.targets.length; i++) {
+      const t = objects.targets[i];
       t.angle = normalizeDeg(t.angle + t.drift * dt);
       if (t.locked) {
         t.lockFade -= dt * 1.8;
         if (t.lockFade <= 0) {
-          state.targets[i] = createTarget(state.targets);
+          objects.targets[i] = createTarget(objects.targets);
         }
       }
     }
@@ -244,22 +383,79 @@
 
   function drawSkyAndSea(cx, cy, horizonY, r) {
     const skyGrad = ctx.createLinearGradient(0, cy - r, 0, horizonY);
-    skyGrad.addColorStop(0, "#05111b");
-    skyGrad.addColorStop(0.7, "#0d2a3d");
-    skyGrad.addColorStop(1, "#1e5166");
+    skyGrad.addColorStop(0, "#040d17");
+    skyGrad.addColorStop(0.65, "#0d2a3d");
+    skyGrad.addColorStop(1, "#21586e");
     ctx.fillStyle = skyGrad;
     ctx.fillRect(cx - r, cy - r, r * 2, horizonY - (cy - r));
 
+    // Stars
+    for (const star of environment.stars) {
+      const { deltaDeg, x } = angleToScreenX(star.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.65) continue;
+      const y = horizonY - star.elevation * r;
+      const twinkle = 0.45 + 0.55 * Math.sin(state.elapsed * 2.1 + star.twinklePhase);
+      ctx.fillStyle = `rgba(230, 246, 247, ${0.65 * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(x, y, star.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moon & reflection hint
+    const moon = angleToScreenX(environment.moonAngle, cx, r);
+    const moonY = horizonY - r * 0.48;
+    if (Math.abs(moon.deltaDeg) <= camera.fov * 0.7) {
+      const mg = ctx.createRadialGradient(moon.x, moonY, 4, moon.x, moonY, 44);
+      mg.addColorStop(0, "rgba(255, 245, 214, 0.92)");
+      mg.addColorStop(0.35, "rgba(255, 232, 178, 0.25)");
+      mg.addColorStop(1, "rgba(255, 232, 178, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(moon.x, moonY, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff8e0";
+      ctx.beginPath();
+      ctx.arc(moon.x, moonY, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Drifting clouds
+    ctx.fillStyle = "rgba(18, 49, 68, 0.52)";
+    for (const cloud of environment.clouds) {
+      const { deltaDeg, x } = angleToScreenX(cloud.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.75) continue;
+      const y = horizonY - cloud.elevation * r;
+      ctx.beginPath();
+      ctx.ellipse(x, y, cloud.width, cloud.height, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sea gradient
     const seaGrad = ctx.createLinearGradient(0, horizonY, 0, cy + r);
-    seaGrad.addColorStop(0, "#0f3b4d");
+    seaGrad.addColorStop(0, "#104054");
     seaGrad.addColorStop(0.35, "#07202c");
     seaGrad.addColorStop(1, "#030b12");
     ctx.fillStyle = seaGrad;
     ctx.fillRect(cx - r, horizonY, r * 2, cy + r - horizonY);
 
+    // Moon shimmer on sea
+    if (Math.abs(moon.deltaDeg) <= camera.fov * 0.7) {
+      ctx.strokeStyle = "rgba(255, 241, 207, 0.22)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const y = horizonY + 10 + i * 16;
+        const w = 16 + i * 8 + Math.sin(state.elapsed * 2 + i) * 5;
+        ctx.beginPath();
+        ctx.moveTo(moon.x - w, y);
+        ctx.lineTo(moon.x + w, y);
+        ctx.stroke();
+      }
+    }
+
     // Subtle animated horizon wave lines
-    ctx.strokeStyle = "rgba(82, 229, 207, 0.22)";
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = "rgba(82, 229, 207, 0.2)";
+    ctx.lineWidth = 1.2;
     for (let row = 0; row < 5; row++) {
       const yBase = horizonY + 8 + row * (r * 0.14);
       ctx.beginPath();
@@ -280,18 +476,145 @@
     ctx.stroke();
   }
 
+  function drawIslandsAndLighthouse(cx, horizonY, r) {
+    // Distant coastal islands
+    for (const isl of environment.islands) {
+      const { deltaDeg, x } = angleToScreenX(isl.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.85) continue;
+      const halfW = (isl.widthDeg / camera.fov) * r;
+      const peakH = isl.peak * r;
+
+      ctx.fillStyle = isl.color;
+      ctx.beginPath();
+      ctx.moveTo(x - halfW, horizonY + 1);
+      ctx.quadraticCurveTo(x - halfW * 0.35, horizonY - peakH * 0.8, x, horizonY - peakH);
+      ctx.quadraticCurveTo(x + halfW * 0.4, horizonY - peakH * 0.65, x + halfW, horizonY + 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Hero Fresnel Lighthouse
+    const lh = environment.lighthouse;
+    const { deltaDeg, x } = angleToScreenX(lh.angle, cx, r);
+    if (Math.abs(deltaDeg) > camera.fov * 0.78) return;
+
+    const baseY = horizonY - r * 0.08;
+    const towerH = lh.towerHeight * r;
+    const lanternY = baseY - towerH;
+
+    // Rotating volumetric Fresnel beam
+    const sweep = Math.sin(lh.beamPhase);
+    const beamAlpha = 0.08 + Math.abs(Math.cos(lh.beamPhase)) * 0.22;
+    const beamLen = r * 0.95;
+    const beamDir = sweep >= 0 ? 1 : -1;
+
+    const beamGrad = ctx.createLinearGradient(x, lanternY, x + beamDir * beamLen, lanternY);
+    beamGrad.addColorStop(0, `rgba(255, 224, 130, ${beamAlpha})`);
+    beamGrad.addColorStop(1, "rgba(255, 224, 130, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(x, lanternY - 5);
+    ctx.lineTo(x + beamDir * beamLen, lanternY - 38);
+    ctx.lineTo(x + beamDir * beamLen, lanternY + 28);
+    ctx.lineTo(x, lanternY + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tower body (striped silhouette)
+    ctx.fillStyle = "#d9e6eb";
+    ctx.beginPath();
+    ctx.moveTo(x - 10, baseY);
+    ctx.lineTo(x - 6, lanternY + 8);
+    ctx.lineTo(x + 6, lanternY + 8);
+    ctx.lineTo(x + 10, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#b8433b";
+    ctx.fillRect(x - 8, baseY - towerH * 0.56, 16, towerH * 0.22);
+
+    // Lantern house & roof
+    ctx.fillStyle = "#11222e";
+    ctx.fillRect(x - 8, lanternY - 4, 16, 12);
+    ctx.beginPath();
+    ctx.moveTo(x - 10, lanternY - 4);
+    ctx.lineTo(x, lanternY - 14);
+    ctx.lineTo(x + 10, lanternY - 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bright Fresnel core lens
+    const core = ctx.createRadialGradient(x, lanternY + 2, 1, x, lanternY + 2, 22);
+    core.addColorStop(0, "#fff8d6");
+    core.addColorStop(0.4, "rgba(255, 190, 85, 0.7)");
+    core.addColorStop(1, "rgba(255, 190, 85, 0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(x, lanternY + 2, 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawShipsAndBirds(cx, horizonY, r) {
+    // Ships cruising on the horizon
+    for (const ship of objects.ships) {
+      const { deltaDeg, x } = angleToScreenX(ship.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.68) continue;
+
+      const s = ship.size;
+      const y = horizonY + 1 + Math.sin(state.elapsed * 1.8 + ship.phase) * 1.5;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#081722";
+      ctx.beginPath();
+      ctx.moveTo(-22 * s, 0);
+      ctx.lineTo(22 * s, 0);
+      ctx.lineTo(17 * s, -6 * s);
+      ctx.lineTo(-18 * s, -6 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(-7 * s, -12 * s, 14 * s, 6 * s);
+
+      // Blinking navigation light
+      const navOn = Math.sin(state.elapsed * 4 + ship.phase) > 0;
+      if (navOn) {
+        ctx.fillStyle = "#ff6b6b";
+        ctx.beginPath();
+        ctx.arc(-5 * s, -14 * s, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Seabirds
+    ctx.strokeStyle = "rgba(210, 232, 238, 0.65)";
+    ctx.lineWidth = 1.4;
+    for (const bird of objects.birds) {
+      const { deltaDeg, x } = angleToScreenX(bird.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.65) continue;
+      const y = horizonY - bird.elevation * r;
+      const wing = Math.sin(bird.flapPhase) * 3.5;
+
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y + wing);
+      ctx.quadraticCurveTo(x - 3, y - 3, x, y);
+      ctx.quadraticCurveTo(x + 3, y - 3, x + 7, y + wing);
+      ctx.stroke();
+    }
+  }
+
   function drawBearingTicks(cx, horizonY, r) {
     ctx.save();
     ctx.font = '11px "Cascadia Code", Consolas, monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
 
-    const startDeg = Math.floor((state.bearing - FOV_DEGREES * 0.6) / 10) * 10;
-    const endDeg = Math.ceil((state.bearing + FOV_DEGREES * 0.6) / 10) * 10;
+    const startDeg = Math.floor((camera.bearing - camera.fov * 0.6) / 10) * 10;
+    const endDeg = Math.ceil((camera.bearing + camera.fov * 0.6) / 10) * 10;
 
     for (let deg = startDeg; deg <= endDeg; deg += 10) {
-      const delta = deg - state.bearing;
-      const x = cx + (delta / (FOV_DEGREES * 0.5)) * r;
+      const delta = deg - camera.bearing;
+      const x = cx + (delta / (camera.fov * 0.5)) * r;
       const isMajor = normalizeDeg(deg) % 30 === 0;
       const tickH = isMajor ? 14 : 7;
 
@@ -311,11 +634,10 @@
   }
 
   function drawTargets(cx, horizonY, r) {
-    for (const target of state.targets) {
-      const deltaDeg = shortestAngleDelta(state.bearing, target.angle);
-      if (Math.abs(deltaDeg) > FOV_DEGREES * 0.65) continue;
+    for (const target of objects.targets) {
+      const { deltaDeg, x } = angleToScreenX(target.angle, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.65) continue;
 
-      const x = cx + (deltaDeg / (FOV_DEGREES * 0.5)) * r;
       const bob = Math.sin(state.elapsed * 2.2 + target.phase) * 4;
       const y = horizonY + target.elevation * r + bob;
       const pulse = 0.7 + Math.sin(state.elapsed * 5 + target.phase) * 0.3;
@@ -324,7 +646,6 @@
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Fresnel beacon glow
       const glow = ctx.createRadialGradient(x, y, 2, x, y, target.radius * 2.2);
       glow.addColorStop(0, target.locked ? "rgba(82, 229, 207, 0.9)" : `rgba(255, 190, 85, ${0.85 * pulse})`);
       glow.addColorStop(0.5, target.locked ? "rgba(82, 229, 207, 0.25)" : "rgba(255, 190, 85, 0.22)");
@@ -334,7 +655,6 @@
       ctx.arc(x, y, target.radius * 2.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Core beacon ring
       ctx.strokeStyle = target.locked ? "#52e5cf" : "#ffbe55";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -362,7 +682,6 @@
       ctx.stroke();
     }
 
-    // Subtle radial Fresnel prism spokes
     ctx.strokeStyle = "rgba(82, 229, 207, 0.08)";
     ctx.lineWidth = 1;
     for (let a = 0; a < 12; a++) {
@@ -376,15 +695,13 @@
   }
 
   function drawReticle(cx, horizonY) {
-    const rx = cx + state.reticleOffsetX;
-    const ry = horizonY + state.reticleOffsetY;
+    const rx = cx + player.reticleOffsetX;
+    const ry = horizonY + player.reticleOffsetY;
 
     ctx.save();
-    const color = state.pulseFlash > 0.2 ? "#fff1cf" : "#52e5cf";
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = state.pulseFlash > 0.2 ? "#fff1cf" : "#52e5cf";
     ctx.lineWidth = 1.6;
 
-    // Crosshair lines
     ctx.beginPath();
     ctx.moveTo(rx - 28, ry);
     ctx.lineTo(rx - 9, ry);
@@ -396,12 +713,10 @@
     ctx.lineTo(rx, ry + 28);
     ctx.stroke();
 
-    // Inner lock ring
     ctx.beginPath();
     ctx.arc(rx, ry, 16 + state.pulseFlash * 6, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Lock ripples
     for (const ripple of state.ripples) {
       ctx.strokeStyle = `rgba(82, 229, 207, ${Math.max(0, ripple.alpha)})`;
       ctx.lineWidth = 2;
@@ -417,28 +732,31 @@
     const h = state.height;
     if (w <= 0 || h <= 0) return;
 
-    const cx = w * 0.5;
-    const cy = h * 0.5;
-    const horizonY = h * 0.54;
+    const shakeX = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+    const shakeY = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+
+    const cx = w * 0.5 + shakeX;
+    const cy = h * 0.5 + shakeY;
+    const horizonY = h * 0.54 + camera.swayY + shakeY;
     const lensRadius = Math.min(w, h) * 0.44;
 
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#03090f";
     ctx.fillRect(0, 0, w, h);
 
-    // Clip to Fresnel periscope viewport
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
     ctx.clip();
 
     drawSkyAndSea(cx, cy, horizonY, lensRadius);
+    drawIslandsAndLighthouse(cx, horizonY, lensRadius);
+    drawShipsAndBirds(cx, horizonY, lensRadius);
     drawBearingTicks(cx, horizonY, lensRadius);
     drawTargets(cx, horizonY, lensRadius);
     drawFresnelRings(cx, cy, lensRadius);
     drawReticle(cx, horizonY);
 
-    // Soft lens vignette
     const vignette = ctx.createRadialGradient(cx, cy, lensRadius * 0.55, cx, cy, lensRadius);
     vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
     vignette.addColorStop(1, "rgba(0, 0, 0, 0.55)");
@@ -447,7 +765,6 @@
 
     ctx.restore();
 
-    // Outer brass/teal bezel ring
     ctx.strokeStyle = "rgba(82, 229, 207, 0.5)";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -463,16 +780,22 @@
 
   let lastTime = performance.now();
   function loop(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    const frameDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
-    update(dt);
+
+    state.accumulator += frameDt;
+    while (state.accumulator >= FIXED_DT) {
+      fixedUpdate(FIXED_DT);
+      state.accumulator -= FIXED_DT;
+    }
+
     render();
     requestAnimationFrame(loop);
   }
 
   // Input listeners
   window.addEventListener("keydown", (e) => {
-    if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
       e.preventDefault();
     }
     state.keys.add(e.code);
@@ -490,6 +813,12 @@
     state.keys.delete(e.code);
   });
 
+  canvas.addEventListener("wheel", (e) => {
+    if (state.mode !== "playing") return;
+    e.preventDefault();
+    camera.targetFov = clamp(camera.targetFov + Math.sign(e.deltaY) * 6, MIN_FOV, MAX_FOV);
+  }, { passive: false });
+
   canvas.addEventListener("pointerdown", (e) => {
     if (state.mode !== "playing") return;
     state.dragging = true;
@@ -505,13 +834,13 @@
     const dy = e.clientY - (rect.top + rect.height * 0.54);
     const maxOffset = lensRadius * 0.55;
 
-    state.reticleOffsetX = Math.max(-maxOffset, Math.min(maxOffset, dx));
-    state.reticleOffsetY = Math.max(-maxOffset, Math.min(maxOffset, dy));
+    player.reticleOffsetX = clamp(dx, -maxOffset, maxOffset);
+    player.reticleOffsetY = clamp(dy, -maxOffset, maxOffset);
 
     if (state.dragging && state.mode === "playing") {
       const moveX = e.clientX - state.lastPointerX;
       state.lastPointerX = e.clientX;
-      state.bearing = normalizeDeg(state.bearing - moveX * 0.25);
+      player.bearing = normalizeDeg(player.bearing - moveX * 0.25);
     }
   });
 
