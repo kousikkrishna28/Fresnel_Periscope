@@ -1,16 +1,15 @@
-# Fresnel Periscope — Phase 03
+# Fresnel Periscope — Phase 04
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 03 Scope
-- Attractive Main Menu with **Start Watch**, **Register**, **Instructions**, and **Settings**
-- Player registration (name & rank) with validation, saved to `localStorage` (`fresnel_periscope_player_v1`)
-- Automatic persistence of **best score** and **games played**
-- Persistent **Settings** (watch duration, default zoom FOV, ocean horizon sway) saved to `localStorage` (`fresnel_periscope_settings_v1`)
-- Preserves all Phase 01 & Phase 02 features (fixed-timestep engine, lighthouse world, rotating Fresnel beam, camera zoom/sway, beacons, ships, birds, pause/reset)
+## Phase 04 Scope
+- Smooth player movement with keyboard acceleration & damping (`A`/`D` or `←`/`→`) and responsive pointer drag
+- Hard bulkhead wall collision clamping at `[-140°, +140°]` with soft recoil bounce, camera shake, status feedback, and edge glow
+- Clear player animations: velocity-based reticle bank tilt, dynamic crosshair spread, and a sector movement limit bar inside the lens
+- Preserves all Phase 01–03 features (fixed-timestep engine, lighthouse world, rotating Fresnel beam, main menu, registration, instructions, settings, `localStorage` persistence)
 
 ## Controls
-- `A` / `D` or `←` / `→` — Pan periscope left/right
+- `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
 - `W` / `S`, `↑` / `↓`, or `Mouse Wheel` — Zoom optics
 - `Mouse` / `Touch Drag` — Aim reticle (and drag to pan)
 - `Space` / `Click` — Lock beacon inside reticle

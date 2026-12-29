@@ -8,8 +8,9 @@
   const DEFAULT_FOV = 90;
   const MIN_FOV = 55;
   const MAX_FOV = 105;
-  const PAN_ACCEL_DEG = 260;
-  const PAN_MAX_SPEED = 110;
+  const PAN_ACCEL_DEG = 320;
+  const PAN_MAX_SPEED = 120;
+  const PAN_LIMIT_DEG = 140; // Tower bulkhead wall limits: [-140°, +140°]
   const TARGET_COUNT = 5;
   const FIXED_DT = 1 / 60;
 
@@ -156,6 +157,10 @@
     angularVel: 0,
     reticleOffsetX: 0,
     reticleOffsetY: 0,
+    bankAngle: 0,
+    movingDir: 0,
+    wallHitSide: 0, // -1 left wall, 1 right wall, 0 none
+    wallHitFlash: 0,
   };
 
   // Smooth damped camera
@@ -294,11 +299,53 @@
     }
   }
 
+  function toSignedBearing(deg) {
+    let s = normalizeDeg(deg);
+    if (s > 180) s -= 360;
+    return s;
+  }
+
+  function applyWallLimits(nextBearing) {
+    const signed = toSignedBearing(nextBearing);
+    if (signed <= -PAN_LIMIT_DEG) {
+      player.bearing = normalizeDeg(-PAN_LIMIT_DEG);
+      if (player.angularVel < -10) {
+        player.angularVel = 18; // Soft wall recoil
+        player.wallHitSide = -1;
+        player.wallHitFlash = 1;
+        camera.shake = Math.min(7, camera.shake + 2.6);
+        setStatus("Left bulkhead limit reached (-140°).");
+      } else {
+        player.angularVel = 0;
+      }
+      return true;
+    }
+    if (signed >= PAN_LIMIT_DEG) {
+      player.bearing = normalizeDeg(PAN_LIMIT_DEG);
+      if (player.angularVel > 10) {
+        player.angularVel = -18; // Soft wall recoil
+        player.wallHitSide = 1;
+        player.wallHitFlash = 1;
+        camera.shake = Math.min(7, camera.shake + 2.6);
+        setStatus("Right bulkhead limit reached (+140°).");
+      } else {
+        player.angularVel = 0;
+      }
+      return true;
+    }
+    player.bearing = normalizeDeg(nextBearing);
+    return false;
+  }
+
   function resetGame(startImmediately = false) {
     player.bearing = 0;
     player.angularVel = 0;
     player.reticleOffsetX = 0;
     player.reticleOffsetY = 0;
+    player.bankAngle = 0;
+    player.movingDir = 0;
+    player.wallHitSide = 0;
+    player.wallHitFlash = 0;
 
     camera.bearing = 0;
     camera.fov = Number(settings.defaultFov) || DEFAULT_FOV;
@@ -424,19 +471,28 @@
 
     if (state.mode !== "playing") return;
 
-    // Player angular acceleration & damping
+    // Player angular acceleration, damping & bulkhead wall collision
     const left = state.keys.has("ArrowLeft") || state.keys.has("KeyA");
     const right = state.keys.has("ArrowRight") || state.keys.has("KeyD");
+    player.movingDir = (right ? 1 : 0) - (left ? 1 : 0);
+
     if (left) player.angularVel -= PAN_ACCEL_DEG * dt;
     if (right) player.angularVel += PAN_ACCEL_DEG * dt;
 
     if (!left && !right) {
-      player.angularVel *= Math.pow(0.08, dt);
+      player.angularVel *= Math.pow(0.06, dt);
       if (Math.abs(player.angularVel) < 0.05) player.angularVel = 0;
     }
 
     player.angularVel = clamp(player.angularVel, -PAN_MAX_SPEED, PAN_MAX_SPEED);
-    player.bearing = normalizeDeg(player.bearing + player.angularVel * dt);
+    applyWallLimits(player.bearing + player.angularVel * dt);
+
+    // Clear player animations: smooth bank tilt & wall hit decay
+    const targetBank = clamp(player.angularVel / PAN_MAX_SPEED, -1, 1) * 0.11;
+    player.bankAngle += (targetBank - player.bankAngle) * Math.min(1, dt * 10);
+    if (player.wallHitFlash > 0) {
+      player.wallHitFlash = Math.max(0, player.wallHitFlash - dt * 2.8);
+    }
 
     // Zoom control
     const zoomIn = state.keys.has("KeyW") || state.keys.has("ArrowUp");
@@ -789,26 +845,32 @@
   function drawReticle(cx, horizonY) {
     const rx = cx + player.reticleOffsetX;
     const ry = horizonY + player.reticleOffsetY;
+    const speedRatio = Math.min(1, Math.abs(player.angularVel) / PAN_MAX_SPEED);
+    const spread = 9 + speedRatio * 7;
 
     ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(player.bankAngle);
     ctx.strokeStyle = state.pulseFlash > 0.2 ? "#fff1cf" : "#52e5cf";
     ctx.lineWidth = 1.6;
 
     ctx.beginPath();
-    ctx.moveTo(rx - 28, ry);
-    ctx.lineTo(rx - 9, ry);
-    ctx.moveTo(rx + 9, ry);
-    ctx.lineTo(rx + 28, ry);
-    ctx.moveTo(rx, ry - 28);
-    ctx.lineTo(rx, ry - 9);
-    ctx.moveTo(rx, ry + 9);
-    ctx.lineTo(rx, ry + 28);
+    ctx.moveTo(-28 - speedRatio * 5, 0);
+    ctx.lineTo(-spread, 0);
+    ctx.moveTo(spread, 0);
+    ctx.lineTo(28 + speedRatio * 5, 0);
+    ctx.moveTo(0, -28 - speedRatio * 5);
+    ctx.lineTo(0, -spread);
+    ctx.moveTo(0, spread);
+    ctx.lineTo(0, 28 + speedRatio * 5);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(rx, ry, 16 + state.pulseFlash * 6, 0, Math.PI * 2);
+    ctx.arc(0, 0, 16 + speedRatio * 4 + state.pulseFlash * 6, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
 
+    ctx.save();
     for (const ripple of state.ripples) {
       ctx.strokeStyle = `rgba(82, 229, 207, ${Math.max(0, ripple.alpha)})`;
       ctx.lineWidth = 2;
@@ -816,6 +878,44 @@
       ctx.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  function drawMovementBar(cx, cy, r) {
+    const barW = Math.min(r * 1.15, 220);
+    const barY = cy + r * 0.72;
+    const signed = clamp(toSignedBearing(camera.bearing), -PAN_LIMIT_DEG, PAN_LIMIT_DEG);
+    const t = (signed + PAN_LIMIT_DEG) / (PAN_LIMIT_DEG * 2);
+    const markerX = cx - barW * 0.5 + barW * t;
+
+    ctx.save();
+    // Track
+    ctx.strokeStyle = "rgba(143, 180, 189, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - barW * 0.5, barY);
+    ctx.lineTo(cx + barW * 0.5, barY);
+    ctx.stroke();
+
+    // Wall stop caps
+    ctx.strokeStyle = player.wallHitFlash > 0 && player.wallHitSide === -1 ? "#ff6b6b" : "rgba(255, 190, 85, 0.7)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - barW * 0.5, barY - 6);
+    ctx.lineTo(cx - barW * 0.5, barY + 6);
+    ctx.stroke();
+
+    ctx.strokeStyle = player.wallHitFlash > 0 && player.wallHitSide === 1 ? "#ff6b6b" : "rgba(255, 190, 85, 0.7)";
+    ctx.beginPath();
+    ctx.moveTo(cx + barW * 0.5, barY - 6);
+    ctx.lineTo(cx + barW * 0.5, barY + 6);
+    ctx.stroke();
+
+    // Player marker
+    ctx.fillStyle = "#52e5cf";
+    ctx.beginPath();
+    ctx.arc(markerX, barY, 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -848,6 +948,17 @@
     drawTargets(cx, horizonY, lensRadius);
     drawFresnelRings(cx, cy, lensRadius);
     drawReticle(cx, horizonY);
+    drawMovementBar(cx, cy, lensRadius);
+
+    // Wall-collision bumper glow on lens edge
+    if (player.wallHitFlash > 0) {
+      const sideX = player.wallHitSide < 0 ? cx - lensRadius : cx + lensRadius;
+      const wg = ctx.createRadialGradient(sideX, cy, 4, sideX, cy, lensRadius * 0.45);
+      wg.addColorStop(0, `rgba(255, 107, 107, ${0.45 * player.wallHitFlash})`);
+      wg.addColorStop(1, "rgba(255, 107, 107, 0)");
+      ctx.fillStyle = wg;
+      ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
+    }
 
     const vignette = ctx.createRadialGradient(cx, cy, lensRadius * 0.55, cx, cy, lensRadius);
     vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
@@ -935,7 +1046,7 @@
     if (state.dragging && state.mode === "playing") {
       const moveX = e.clientX - state.lastPointerX;
       state.lastPointerX = e.clientX;
-      player.bearing = normalizeDeg(player.bearing - moveX * 0.25);
+      applyWallLimits(player.bearing - moveX * 0.25);
     }
   });
 
