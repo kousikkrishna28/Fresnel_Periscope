@@ -1,14 +1,17 @@
-# Fresnel Periscope — Level 01 (Coastal Shore)
+# Fresnel Periscope — Phase 10 (Levels 01 & 02)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Level 01: Coastal Shore
-- Gentle coastal shore environment with clear sightlines and a wide **Safe Light Corridor** (`[-48°, +108°]`)
-- **2 Simple Prisms** (`-38°` and `+38°`): rotate the `+38°` prism East (`E` / `Space` / Click) to redirect the lighthouse beam
-- **Beacon Receiver** (`+72°`): charges automatically when illuminated by the reflected beam (`+3` points)
-- **Safe Exit Gate** (`+96°`): unlocks once the receiver is powered — aim and press `Space` / Click to complete Level 01 (`+10` bonus)
-- Dynamic on-lens objective guide that updates as you solve the puzzle
-- Preserves all Phase 01–08 systems (engine loop, main menu, registration, settings, `localStorage`, wall limits, animations, sentries, 3s delayed shadow hazard, and moving sea fog bands)
+## Levels
+- **Level 01 — Coastal Shore**: 2 simple prisms (`-38°`, `+38°`), 1 beacon receiver (`+72°`), wide safe corridor (`[-48°, +108°]`), gentle sentry, and exit at `+096°`.
+- **Level 02 — Dark Cliff Caves**: 4 prisms (`-82°`, `-34°`, `+28°`, `+84°`), tall cliff rock obstacles forming narrow pathways, dense moving sea fog bands, narrow safe corridors (`[-44°, -24°]`, `[+54°, +74°]`), 2 patrolling sentries, 2 beacon receivers (`-12°`, `+66°`), and exit at `+118°`.
+
+## Preserved Features (Phases 01–08)
+- Fixed-timestep game engine, smooth damped camera & zoom, bulkhead wall limits `[-140°, +140°]`
+- Main menu with Start, Level 01 / Level 02 select, Register, Instructions, and Settings (`localStorage`)
+- Rotatable prism stalks, beam reflection, beacon activation, safe corridors, receivers, obstacles, sentries, exit gate
+- 3-second delayed shadow hazard replaying the player's path
+- Moving sea fog bands with optical refraction shimmer and `LOW VISIBILITY — FOG` warning
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)

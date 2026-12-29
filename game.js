@@ -22,6 +22,7 @@
   const hudBearing = document.getElementById("hud-bearing");
   const hudScore = document.getElementById("hud-score");
   const hudTime = document.getElementById("hud-time");
+  const hudLevelBadge = document.getElementById("hud-level-badge");
   const finalScoreEl = document.getElementById("final-score");
   const finalBestTextEl = document.getElementById("final-best-text");
   const statusMessage = document.getElementById("status-message");
@@ -46,6 +47,8 @@
   const settingSway = document.getElementById("setting-sway");
 
   const btnStart = document.getElementById("btn-start");
+  const btnLevel1 = document.getElementById("btn-level-1");
+  const btnLevel2 = document.getElementById("btn-level-2");
   const btnOpenRegister = document.getElementById("btn-open-register");
   const btnOpenInstructions = document.getElementById("btn-open-instructions");
   const btnOpenSettings = document.getElementById("btn-open-settings");
@@ -135,9 +138,10 @@
     settingSway.checked = Boolean(settings.swayEnabled);
   }
 
-  // Core Phase 03 engine state
+  // Core Phase 10 engine state
   const state = {
     mode: "menu", // menu | register | instructions | settings | playing | paused | gameover
+    level: 1, // 1: Coastal Shore | 2: Dark Cliff Caves
     width: 0,
     height: 0,
     dpr: 1,
@@ -269,29 +273,81 @@
       flapPhase: idx * 1.1,
     }));
 
-    objects.prisms = [
-      { id: 1, angle: -38, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
-      { id: 2, angle: 38, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
-    ];
+    if (state.level === 2) {
+      // Level 02: Dark Cliff Caves — multiple prisms, narrow pathways, stronger fog
+      environment.fogBands = [
+        { angle: -95, widthDeg: 36, speed: 3.6, density: 0.72, yOffset: -0.02 },
+        { angle: -18, widthDeg: 34, speed: -2.8, density: 0.68, yOffset: 0.03 },
+        { angle: 44, widthDeg: 38, speed: 3.0, density: 0.75, yOffset: 0.0 },
+        { angle: 105, widthDeg: 32, speed: -3.2, density: 0.7, yOffset: 0.04 },
+      ];
 
-    objects.obstacles = [
-      { angle: -92, width: 16, height: 0.16 },
-      { angle: 16, width: 14, height: 0.14 },
-    ];
+      objects.prisms = [
+        { id: 1, angle: -82, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: -34, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 3, angle: 28, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 4, angle: 84, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
 
-    objects.corridors = [
-      { startAngle: -48, endAngle: 108 },
-    ];
+      objects.obstacles = [
+        { angle: -108, width: 22, height: 0.3 },
+        { angle: -58, width: 18, height: 0.28 },
+        { angle: 4, width: 20, height: 0.27 },
+        { angle: 48, width: 18, height: 0.29 },
+        { angle: 96, width: 17, height: 0.26 },
+      ];
 
-    objects.receivers = [
-      { id: 1, angle: 72, charge: 0, activated: false },
-    ];
+      objects.corridors = [
+        { startAngle: -44, endAngle: -24 },
+        { startAngle: 54, endAngle: 74 },
+      ];
 
-    objects.sentries = [
-      { angle: -86, minAngle: -115, maxAngle: -56, dir: 1, speed: 12, coneDeg: 12, alert: false },
-    ];
+      objects.receivers = [
+        { id: 1, angle: -12, charge: 0, activated: false },
+        { id: 2, angle: 66, charge: 0, activated: false },
+      ];
 
-    objects.exitGate = { angle: 96, unlocked: false, pulse: 0 };
+      objects.sentries = [
+        { angle: -72, minAngle: -116, maxAngle: -46, dir: 1, speed: 20, coneDeg: 14, alert: false },
+        { angle: 92, minAngle: 34, maxAngle: 124, dir: -1, speed: 22, coneDeg: 14, alert: false },
+      ];
+
+      objects.exitGate = { angle: 118, unlocked: false, pulse: 0 };
+    } else {
+      // Level 01: Coastal Shore
+      environment.fogBands = [
+        { angle: -70, widthDeg: 34, speed: 3.2, density: 0.55, yOffset: -0.02 },
+        { angle: 28, widthDeg: 40, speed: -2.4, density: 0.62, yOffset: 0.05 },
+        { angle: 108, widthDeg: 30, speed: 2.8, density: 0.48, yOffset: 0.01 },
+      ];
+
+      objects.prisms = [
+        { id: 1, angle: -38, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: 38, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
+
+      objects.obstacles = [
+        { angle: -92, width: 16, height: 0.16 },
+        { angle: 16, width: 14, height: 0.14 },
+      ];
+
+      objects.corridors = [
+        { startAngle: -48, endAngle: 108 },
+      ];
+
+      objects.receivers = [
+        { id: 1, angle: 72, charge: 0, activated: false },
+      ];
+
+      objects.sentries = [
+        { angle: -86, minAngle: -115, maxAngle: -56, dir: 1, speed: 12, coneDeg: 12, alert: false },
+      ];
+
+      objects.exitGate = { angle: 96, unlocked: false, pulse: 0 };
+    }
+    if (hudLevelBadge) {
+      hudLevelBadge.textContent = state.level === 2 ? "LEVEL 02" : "LEVEL 01";
+    }
   }
 
   function updateHUD() {
@@ -659,7 +715,8 @@
     const allActive = objects.receivers.length > 0 && objects.receivers.every((r) => r.activated);
     if (allActive && !objects.exitGate.unlocked) {
       objects.exitGate.unlocked = true;
-      setStatus("Level 01 receiver powered — Safe Exit Gate UNLOCKED at +096°!");
+      const exitDeg = String(objects.exitGate.angle).padStart(3, "0");
+      setStatus(`Level 0${state.level} receivers powered — Safe Exit Gate UNLOCKED at +${exitDeg}°!`);
     }
     objects.exitGate.pulse += dt * 4;
 
@@ -1320,9 +1377,16 @@
 
   function drawLevelObjective(cx, cy, r) {
     if (state.mode !== "playing") return;
-    const text = objects.exitGate.unlocked
-      ? "OBJECTIVE: Aim at Safe Exit (+096°) & Press Space/Click"
-      : "LEVEL 01: Rotate Prism (+038°) East → Power Receiver (+072°)";
+    const exitDeg = String(objects.exitGate.angle).padStart(3, "0");
+    let text;
+    if (objects.exitGate.unlocked) {
+      text = `OBJECTIVE: Aim at Safe Exit (+${exitDeg}°) & Press Space/Click`;
+    } else if (state.level === 2) {
+      const done = objects.receivers.filter((rec) => rec.activated).length;
+      text = `LEVEL 02: Cliff Caves — Power Receivers (${done}/${objects.receivers.length})`;
+    } else {
+      text = "LEVEL 01: Rotate Prism (+038°) East → Power Receiver (+072°)";
+    }
 
     ctx.save();
     ctx.font = '600 11px "Cascadia Code", Consolas, monospace';
@@ -1526,6 +1590,14 @@
   });
 
   btnStart.addEventListener("click", () => resetGame(true));
+  btnLevel1.addEventListener("click", () => {
+    state.level = 1;
+    resetGame(true);
+  });
+  btnLevel2.addEventListener("click", () => {
+    state.level = 2;
+    resetGame(true);
+  });
   btnOpenRegister.addEventListener("click", () => setMode("register"));
   btnOpenInstructions.addEventListener("click", () => setMode("instructions"));
   btnOpenSettings.addEventListener("click", () => setMode("settings"));
