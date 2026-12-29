@@ -165,9 +165,12 @@
     scoreboard.slice(0, 10).forEach((entry, idx) => {
       const tr = document.createElement("tr");
       tr.style.borderBottom = "1px solid rgba(114,214,219,0.1)";
+      const safeName = String(entry.name || "Guest Lookout").replace(/[&<>"']/g, (ch) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+      ));
       tr.innerHTML = `
         <td style="padding:6px 4px;color:#8fb4bd;">${idx + 1}</td>
-        <td style="padding:6px 4px;">${entry.name}</td>
+        <td style="padding:6px 4px;">${safeName}</td>
         <td style="padding:6px 4px;">L0${entry.level}</td>
         <td style="padding:6px 4px;color:#ffbe55;">${"★".repeat(entry.stars)}${"☆".repeat(3 - entry.stars)}</td>
         <td style="padding:6px 4px;text-align:right;font-family:var(--font-mono);color:#52e5cf;">${entry.score}</td>
@@ -727,6 +730,7 @@
     state.playTime = 0;
     state.accumulator = 0;
     state.pulseFlash = 0;
+    state.dragging = false;
     state.ripples = [];
     state.perf = { hitsTaken: 0, prismsRotated: 0, levelCleared: false };
     objects.pathHistory = [];
