@@ -50,6 +50,7 @@
   const btnLevel1 = document.getElementById("btn-level-1");
   const btnLevel2 = document.getElementById("btn-level-2");
   const btnLevel3 = document.getElementById("btn-level-3");
+  const btnLevel4 = document.getElementById("btn-level-4");
   const btnOpenRegister = document.getElementById("btn-open-register");
   const btnOpenInstructions = document.getElementById("btn-open-instructions");
   const btnOpenSettings = document.getElementById("btn-open-settings");
@@ -274,7 +275,50 @@
       flapPhase: idx * 1.1,
     }));
 
-    if (state.level === 3) {
+    if (state.level === 4) {
+      // Level 04: Stormy Coastal Fortress — multi-prism, strong fog, faster sentries, moving barriers
+      environment.fogBands = [
+        { angle: -102, widthDeg: 40, speed: 4.4, density: 0.82, yOffset: -0.02 },
+        { angle: -24, widthDeg: 42, speed: -3.8, density: 0.84, yOffset: 0.03 },
+        { angle: 44, widthDeg: 38, speed: 4.2, density: 0.8, yOffset: 0.01 },
+        { angle: 108, widthDeg: 36, speed: -4.0, density: 0.85, yOffset: 0.04 },
+      ];
+
+      objects.prisms = [
+        { id: 1, angle: -112, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: -74, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 3, angle: -36, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 4, angle: 18, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 5, angle: 64, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 6, angle: 102, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
+
+      objects.obstacles = [
+        { angle: -92, width: 22, height: 0.3, moveSpeed: 15, minAngle: -118, maxAngle: -70, dir: 1 },
+        { angle: -18, width: 20, height: 0.28, moveSpeed: 14, minAngle: -42, maxAngle: 2, dir: -1 },
+        { angle: 40, width: 21, height: 0.3, moveSpeed: 16, minAngle: 16, maxAngle: 62, dir: 1 },
+        { angle: 90, width: 20, height: 0.29, moveSpeed: 14, minAngle: 66, maxAngle: 112, dir: -1 },
+      ];
+
+      objects.corridors = [
+        { startAngle: -80, endAngle: -64 },
+        { startAngle: 56, endAngle: 72 },
+      ];
+
+      objects.receivers = [
+        { id: 1, angle: -52, charge: 0, activated: false },
+        { id: 2, angle: 4, charge: 0, activated: false },
+        { id: 3, angle: 82, charge: 0, activated: false },
+      ];
+
+      objects.sentries = [
+        { angle: -96, minAngle: -128, maxAngle: -56, dir: 1, speed: 29, coneDeg: 16, alert: false },
+        { angle: 2, minAngle: -32, maxAngle: 36, dir: -1, speed: 27, coneDeg: 15, alert: false },
+        { angle: 102, minAngle: 58, maxAngle: 128, dir: -1, speed: 30, coneDeg: 16, alert: false },
+      ];
+
+      objects.exitGate = { angle: 126, unlocked: false, pulse: 0 };
+    } else if (state.level === 3) {
       // Level 03: Abandoned Harbor — docks, moving obstacles, multiple beam routes, 3 sentries
       environment.fogBands = [
         { angle: -86, widthDeg: 34, speed: 3.8, density: 0.72, yOffset: -0.01 },
@@ -1437,6 +1481,9 @@
     let text;
     if (objects.exitGate.unlocked) {
       text = `OBJECTIVE: Aim at Safe Exit (+${exitDeg}°) & Press Space/Click`;
+    } else if (state.level === 4) {
+      const done = objects.receivers.filter((rec) => rec.activated).length;
+      text = `LEVEL 04: Stormy Fortress — Power Receivers (${done}/${objects.receivers.length})`;
     } else if (state.level === 3) {
       const done = objects.receivers.filter((rec) => rec.activated).length;
       text = `LEVEL 03: Abandoned Harbor — Power Receivers (${done}/${objects.receivers.length})`;
@@ -1545,6 +1592,14 @@
       wg.addColorStop(1, "rgba(255, 107, 107, 0)");
       ctx.fillStyle = wg;
       ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
+    }
+
+    if (state.level === 4) {
+      const lightning = Math.sin(state.elapsed * 0.9) > 0.985 || Math.sin(state.elapsed * 2.3) > 0.992;
+      if (lightning) {
+        ctx.fillStyle = "rgba(220, 244, 255, 0.22)";
+        ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
+      }
     }
 
     const vignette = ctx.createRadialGradient(cx, cy, lensRadius * 0.55, cx, cy, lensRadius);
@@ -1659,6 +1714,10 @@
   });
   btnLevel3.addEventListener("click", () => {
     state.level = 3;
+    resetGame(true);
+  });
+  btnLevel4.addEventListener("click", () => {
+    state.level = 4;
     resetGame(true);
   });
   btnOpenRegister.addEventListener("click", () => setMode("register"));

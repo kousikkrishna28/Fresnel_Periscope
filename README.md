@@ -1,11 +1,12 @@
-# Fresnel Periscope — Phase 11 (Levels 01, 02 & 03)
+# Fresnel Periscope — Phase 12 (Levels 01–04)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
 ## Levels
-- **Level 01 — Coastal Shore**: 2 simple prisms (`-38°`, `+38°`), 1 beacon receiver (`+72°`), wide safe corridor (`[-48°, +108°]`), gentle sentry, and exit at `+096°`.
-- **Level 02 — Dark Cliff Caves**: 4 prisms, tall cliff rock obstacles forming narrow pathways, dense moving sea fog bands, narrow safe corridors, 2 patrolling sentries, 2 beacon receivers, and exit at `+118°`.
-- **Level 03 — Abandoned Harbor**: 5 prisms for multiple beam routes, moving dock/barge obstacles, 3 dense fog bands, 2 narrow safe corridors, 3 patrolling sentries, 3 beacon receivers (`-42°`, `+16°`, `+74°`), and exit at `+124°`.
+- **Level 01 — Coastal Shore**: 2 simple prisms, 1 receiver, wide safe corridor, gentle sentry, exit at `+096°`.
+- **Level 02 — Dark Cliff Caves**: 4 prisms, tall cliff obstacles, dense fog, 2 narrow corridors, 2 sentries, 2 receivers, exit at `+118°`.
+- **Level 03 — Abandoned Harbor**: 5 prisms, moving dock/barge obstacles, 3 fog bands, 2 narrow corridors, 3 sentries, 3 receivers, exit at `+124°`.
+- **Level 04 — Stormy Coastal Fortress**: 6 prisms, 4 fast moving obstacles, 4 strong fog bands, storm lightning flashes, 2 tight corridors, 3 faster sentries, 3 receivers (`-52°`, `+4°`, `+82°`), exit at `+126°`.
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
