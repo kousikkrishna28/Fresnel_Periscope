@@ -270,33 +270,28 @@
     }));
 
     objects.prisms = [
-      { id: 1, angle: -52, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
-      { id: 2, angle: 42, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
-      { id: 3, angle: 96, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      { id: 1, angle: -38, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+      { id: 2, angle: 38, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
     ];
 
     objects.obstacles = [
-      { angle: -92, width: 18, height: 0.22 },
-      { angle: 18, width: 15, height: 0.17 },
-      { angle: 74, width: 16, height: 0.2 },
+      { angle: -92, width: 16, height: 0.16 },
+      { angle: 16, width: 14, height: 0.14 },
     ];
 
     objects.corridors = [
-      { startAngle: -64, endAngle: -36 },
-      { startAngle: 30, endAngle: 56 },
+      { startAngle: -48, endAngle: 108 },
     ];
 
     objects.receivers = [
-      { id: 1, angle: -22, charge: 0, activated: false },
-      { id: 2, angle: 64, charge: 0, activated: false },
+      { id: 1, angle: 72, charge: 0, activated: false },
     ];
 
     objects.sentries = [
-      { angle: -80, minAngle: -115, maxAngle: -28, dir: 1, speed: 18, coneDeg: 14, alert: false },
-      { angle: 88, minAngle: 26, maxAngle: 122, dir: -1, speed: 20, coneDeg: 14, alert: false },
+      { angle: -86, minAngle: -115, maxAngle: -56, dir: 1, speed: 12, coneDeg: 12, alert: false },
     ];
 
-    objects.exitGate = { angle: 118, unlocked: false, pulse: 0 };
+    objects.exitGate = { angle: 96, unlocked: false, pulse: 0 };
   }
 
   function updateHUD() {
@@ -664,7 +659,7 @@
     const allActive = objects.receivers.length > 0 && objects.receivers.every((r) => r.activated);
     if (allActive && !objects.exitGate.unlocked) {
       objects.exitGate.unlocked = true;
-      setStatus("All receivers powered — Harbor Exit Gate UNLOCKED at +118°!");
+      setStatus("Level 01 receiver powered — Safe Exit Gate UNLOCKED at +096°!");
     }
     objects.exitGate.pulse += dt * 4;
 
@@ -1323,6 +1318,28 @@
     ctx.restore();
   }
 
+  function drawLevelObjective(cx, cy, r) {
+    if (state.mode !== "playing") return;
+    const text = objects.exitGate.unlocked
+      ? "OBJECTIVE: Aim at Safe Exit (+096°) & Press Space/Click"
+      : "LEVEL 01: Rotate Prism (+038°) East → Power Receiver (+072°)";
+
+    ctx.save();
+    ctx.font = '600 11px "Cascadia Code", Consolas, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const y = cy + r * 0.56;
+    const w = Math.min(r * 1.48, 390);
+    ctx.fillStyle = "rgba(6, 16, 24, 0.72)";
+    ctx.fillRect(cx - w * 0.5, y - 12, w, 24);
+    ctx.strokeStyle = objects.exitGate.unlocked ? "rgba(82, 229, 207, 0.75)" : "rgba(255, 190, 85, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - w * 0.5, y - 12, w, 24);
+    ctx.fillStyle = objects.exitGate.unlocked ? "#52e5cf" : "#e6f6f7";
+    ctx.fillText(text, cx, y);
+    ctx.restore();
+  }
+
   function drawMovementBar(cx, cy, r) {
     const barW = Math.min(r * 1.15, 220);
     const barY = cy + r * 0.72;
@@ -1394,6 +1411,7 @@
     drawFogBands(cx, cy, horizonY, lensRadius);
     drawFresnelRings(cx, cy, lensRadius);
     drawReticle(cx, horizonY);
+    drawLevelObjective(cx, cy, lensRadius);
     drawMovementBar(cx, cy, lensRadius);
 
     // Wall-collision bumper glow on lens edge

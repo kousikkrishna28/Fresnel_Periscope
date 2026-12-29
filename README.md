@@ -1,12 +1,14 @@
-# Fresnel Periscope — Phase 08
+# Fresnel Periscope — Level 01 (Coastal Shore)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 08 Scope
-- **Moving Sea Fog Bands**: layered coastal mist banks drifting across the 360° horizon
-- **Optical Refraction & Distortion**: shimmering distortion ribbons and soft light scatter where fog meets the horizon and beams
-- **Clear Visibility Warning**: on-lens `LOW VISIBILITY — FOG` pill and soft optical wash when the periscope sweeps through a dense fog band
-- Preserves all Phase 01–07 features (engine loop, lighthouse world, main menu, registration, settings, `localStorage`, wall limits, animations, rotatable prism stalks, drifting beacons, safe corridors, receivers, obstacles, sentries, Harbor Exit Gate, and 3s delayed shadow hazard)
+## Level 01: Coastal Shore
+- Gentle coastal shore environment with clear sightlines and a wide **Safe Light Corridor** (`[-48°, +108°]`)
+- **2 Simple Prisms** (`-38°` and `+38°`): rotate the `+38°` prism East (`E` / `Space` / Click) to redirect the lighthouse beam
+- **Beacon Receiver** (`+72°`): charges automatically when illuminated by the reflected beam (`+3` points)
+- **Safe Exit Gate** (`+96°`): unlocks once the receiver is powered — aim and press `Space` / Click to complete Level 01 (`+10` bonus)
+- Dynamic on-lens objective guide that updates as you solve the puzzle
+- Preserves all Phase 01–08 systems (engine loop, main menu, registration, settings, `localStorage`, wall limits, animations, sentries, 3s delayed shadow hazard, and moving sea fog bands)
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
