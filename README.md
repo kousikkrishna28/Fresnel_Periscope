@@ -1,13 +1,12 @@
-# Fresnel Periscope — Phase 13 (Levels 01–05 Complete)
+# Fresnel Periscope — Phase 14 (Scoring & Stars)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Levels
-- **Level 01 — Coastal Shore**: 2 simple prisms, 1 receiver, wide safe corridor, gentle sentry, exit at `+096°`.
-- **Level 02 — Dark Cliff Caves**: 4 prisms, tall cliff obstacles, dense fog, 2 narrow corridors, 2 sentries, 2 receivers, exit at `+118°`.
-- **Level 03 — Abandoned Harbor**: 5 prisms, moving dock/barge obstacles, 3 fog bands, 2 narrow corridors, 3 sentries, 3 receivers, exit at `+124°`.
-- **Level 04 — Stormy Coastal Fortress**: 6 prisms, 4 fast moving obstacles, 4 strong fog bands, storm lightning flashes, 2 tight corridors, 3 faster sentries, 3 receivers, exit at `+126°`.
-- **Level 05 — Grand Final Lighthouse**: massive final lighthouse (`towerHeight: 0.40`, faster beam), twilight aurora visual theme, 7 prisms, 5 fast moving obstacles, 5 dense fog bands, 4 patrolling sentries, 4 beacon receivers, and exit at `+130°`.
+## Phase 14: Scoring, Stars & Bonuses
+- **Base Points**: lock beacons (`+1`), prism-activated beacons (`+2`), receivers (`+3`), exit clear (`+10`)
+- **Completion Bonuses**: **Time Bonus** (`+1` per second left) and **Stealth Bonus** (`+15` for zero hits)
+- **Star Rating (`1–3 ★`)**: awarded based on completion, hits taken, and remaining time; saved to `localStorage` (`totalStars` & `bestScore`)
+- Preserves all 5 playable levels (`Coastal Shore`, `Dark Cliff Caves`, `Abandoned Harbor`, `Stormy Coastal Fortress`, `Grand Final Lighthouse`) and all Phase 01–13 systems
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)

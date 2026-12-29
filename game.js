@@ -24,6 +24,8 @@
   const hudTime = document.getElementById("hud-time");
   const hudLevelBadge = document.getElementById("hud-level-badge");
   const finalScoreEl = document.getElementById("final-score");
+  const finalStarsEl = document.getElementById("final-stars");
+  const finalBreakdownEl = document.getElementById("final-breakdown");
   const finalBestTextEl = document.getElementById("final-best-text");
   const statusMessage = document.getElementById("status-message");
 
@@ -115,7 +117,7 @@
   }
 
   const profile = Object.assign(
-    { name: "", rank: "Lookout", bestScore: 0, gamesPlayed: 0 },
+    { name: "", rank: "Lookout", bestScore: 0, gamesPlayed: 0, totalStars: 0 },
     loadJSON(PLAYER_STORAGE_KEY, {})
   );
 
@@ -158,6 +160,7 @@
     dragging: false,
     lastPointerX: 0,
     ripples: [],
+    perf: { hitsTaken: 0, prismsRotated: 0, levelCleared: false },
   };
 
   // Player (periscope observer)
@@ -523,14 +526,34 @@
     } else if (nextMode === "paused") {
       setStatus("Watch paused.");
     } else if (nextMode === "gameover") {
+      const timeBonus = state.perf.levelCleared ? Math.max(0, Math.round(state.timeLeft)) : 0;
+      const stealthBonus = state.perf.levelCleared && state.perf.hitsTaken === 0 ? 15 : 0;
+      const totalScore = state.score + timeBonus + stealthBonus;
+      state.score = totalScore;
+
+      let stars = 0;
+      if (state.perf.levelCleared) {
+        stars = state.perf.hitsTaken === 0 && timeBonus >= 15 ? 3 : 2;
+      } else if (totalScore >= 5) {
+        stars = 1;
+      }
+
       profile.gamesPlayed += 1;
-      if (state.score > profile.bestScore) {
-        profile.bestScore = state.score;
+      profile.totalStars = (profile.totalStars || 0) + stars;
+      if (totalScore > profile.bestScore) {
+        profile.bestScore = totalScore;
       }
       saveJSON(PLAYER_STORAGE_KEY, profile);
-      finalScoreEl.textContent = String(state.score);
-      finalBestTextEl.textContent = `Best watch: ${profile.bestScore} (${profile.gamesPlayed} played)`;
-      setStatus(`Watch complete — ${state.score} beacon(s) logged.`);
+
+      if (finalStarsEl) {
+        finalStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+      }
+      finalScoreEl.textContent = String(totalScore);
+      if (finalBreakdownEl) {
+        finalBreakdownEl.textContent = `Time +${timeBonus} • Stealth +${stealthBonus} • Hits ${state.perf.hitsTaken}`;
+      }
+      finalBestTextEl.textContent = `Best: ${profile.bestScore} • Total Stars: ${profile.totalStars}`;
+      setStatus(`Watch complete — ${totalScore} pts (${stars}★).`);
     }
   }
 
@@ -594,6 +617,7 @@
     state.accumulator = 0;
     state.pulseFlash = 0;
     state.ripples = [];
+    state.perf = { hitsTaken: 0, prismsRotated: 0, levelCleared: false };
     objects.pathHistory = [];
     objects.shadow = { active: false, bearing: 0, reticleOffsetX: 0, reticleOffsetY: 0, hitCooldown: 0, trail: [] };
 
@@ -618,6 +642,7 @@
   function rotatePrism(prism) {
     if (!prism) return;
     prism.targetAimDir = prism.targetAimDir === 1 ? -1 : 1;
+    state.perf.prismsRotated += 1;
     state.pulseFlash = 0.85;
     camera.shake = Math.min(6, camera.shake + 2);
     setStatus(`Prism #${prism.id} redirected ${prism.targetAimDir > 0 ? "East →" : "← West"}.`);
@@ -659,6 +684,7 @@
       const lensRadius0 = Math.min(state.width, state.height) * 0.44;
       const { deltaDeg, x: ex } = angleToScreenX(objects.exitGate.angle, state.width * 0.5, lensRadius0);
       if (Math.abs(deltaDeg) <= camera.fov * 0.65 && Math.abs(cx0 - ex) < 42) {
+        state.perf.levelCleared = true;
         state.score += 10;
         updateHUD();
         setStatus("Harbor Exit reached! Sector clear (+10 bonus).");
@@ -926,6 +952,7 @@
       const bearingGap = Math.abs(shortestAngleDelta(sh.bearing, camera.bearing));
       if (!inSafeCorridor && sh.hitCooldown <= 0 && bearingGap < 5.5) {
         sh.hitCooldown = 1.4;
+        state.perf.hitsTaken += 1;
         state.timeLeft = Math.max(0, state.timeLeft - 3);
         camera.shake = Math.min(8, camera.shake + 4.5);
         setStatus("Shadow hazard hit! (-3s) Dodge or enter a safe corridor.");
