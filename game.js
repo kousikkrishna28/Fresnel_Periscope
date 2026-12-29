@@ -11,6 +11,7 @@
   const PAN_ACCEL_DEG = 320;
   const PAN_MAX_SPEED = 120;
   const PAN_LIMIT_DEG = 140; // Tower bulkhead wall limits: [-140°, +140°]
+  const SHADOW_DELAY = 3.0; // Seconds before shadow replays player path
   const TARGET_COUNT = 5;
   const FIXED_DT = 1 / 60;
 
@@ -143,6 +144,7 @@
     score: 0,
     timeLeft: settings.duration,
     elapsed: 0,
+    playTime: 0,
     accumulator: 0,
     pulseFlash: 0,
     keys: new Set(),
@@ -214,6 +216,8 @@
     receivers: [],
     sentries: [],
     exitGate: { angle: 118, unlocked: false, pulse: 0 },
+    shadow: { active: false, bearing: 0, reticleOffsetX: 0, reticleOffsetY: 0, hitCooldown: 0, trail: [] },
+    pathHistory: [],
   };
 
   function setStatus(text) {
@@ -390,9 +394,12 @@
 
     state.score = 0;
     state.timeLeft = Number(settings.duration) || DEFAULT_WATCH_DURATION;
+    state.playTime = 0;
     state.accumulator = 0;
     state.pulseFlash = 0;
     state.ripples = [];
+    objects.pathHistory = [];
+    objects.shadow = { active: false, bearing: 0, reticleOffsetX: 0, reticleOffsetY: 0, hitCooldown: 0, trail: [] };
 
     seedWorldObjects();
     updateHUD();
@@ -664,6 +671,47 @@
       sentry.alert = !inSafeCorridor && dist < sentry.coneDeg * 0.65;
       if (sentry.alert) {
         state.timeLeft = Math.max(0, state.timeLeft - dt * 1.4);
+      }
+    }
+
+    // Record player path & replay 3-second delayed Shadow Hazard
+    state.playTime += dt;
+    objects.pathHistory.push({
+      t: state.playTime,
+      bearing: camera.bearing,
+      rx: player.reticleOffsetX,
+      ry: player.reticleOffsetY,
+    });
+    const cutoff = state.playTime - (SHADOW_DELAY + 1.5);
+    while (objects.pathHistory.length > 0 && objects.pathHistory[0].t < cutoff) {
+      objects.pathHistory.shift();
+    }
+
+    const sh = objects.shadow;
+    if (sh.hitCooldown > 0) sh.hitCooldown = Math.max(0, sh.hitCooldown - dt);
+    if (state.playTime >= SHADOW_DELAY && objects.pathHistory.length > 0) {
+      const targetTime = state.playTime - SHADOW_DELAY;
+      let sample = objects.pathHistory[0];
+      for (let i = 0; i < objects.pathHistory.length; i++) {
+        if (objects.pathHistory[i].t <= targetTime) sample = objects.pathHistory[i];
+        else break;
+      }
+      if (!sh.active) {
+        sh.active = true;
+        setStatus("Shadow echo active — keep moving to dodge your past path!");
+      }
+      sh.bearing = sample.bearing;
+      sh.reticleOffsetX = sample.rx;
+      sh.reticleOffsetY = sample.ry;
+      sh.trail.push({ bearing: sh.bearing, rx: sh.reticleOffsetX, ry: sh.reticleOffsetY });
+      if (sh.trail.length > 18) sh.trail.shift();
+
+      const bearingGap = Math.abs(shortestAngleDelta(sh.bearing, camera.bearing));
+      if (!inSafeCorridor && sh.hitCooldown <= 0 && bearingGap < 5.5) {
+        sh.hitCooldown = 1.4;
+        state.timeLeft = Math.max(0, state.timeLeft - 3);
+        camera.shake = Math.min(8, camera.shake + 4.5);
+        setStatus("Shadow hazard hit! (-3s) Dodge or enter a safe corridor.");
       }
     }
 
@@ -1132,6 +1180,45 @@
     ctx.restore();
   }
 
+  function drawShadowHazard(cx, horizonY, r) {
+    const sh = objects.shadow;
+    if (!sh.active) return;
+
+    ctx.save();
+    // Echo trail
+    for (let i = 0; i < sh.trail.length; i++) {
+      const pt = sh.trail[i];
+      const { deltaDeg, x } = angleToScreenX(pt.bearing, cx, r);
+      if (Math.abs(deltaDeg) > camera.fov * 0.72) continue;
+      const alpha = ((i + 1) / sh.trail.length) * 0.25;
+      ctx.fillStyle = `rgba(255, 82, 112, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x + pt.rx * 0.5, horizonY + pt.ry * 0.5, 4 + i * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Shadow hazard core
+    const { deltaDeg, x } = angleToScreenX(sh.bearing, cx, r);
+    if (Math.abs(deltaDeg) <= camera.fov * 0.72) {
+      const sy = horizonY + sh.reticleOffsetY * 0.5;
+      const sg = ctx.createRadialGradient(x, sy, 2, x, sy, 28);
+      sg.addColorStop(0, "rgba(255, 82, 112, 0.92)");
+      sg.addColorStop(0.5, "rgba(120, 12, 34, 0.55)");
+      sg.addColorStop(1, "rgba(120, 12, 34, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(x, sy, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ff5270";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, sy, 13 + Math.sin(state.elapsed * 8) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawReticle(cx, horizonY) {
     const rx = cx + player.reticleOffsetX;
     const ry = horizonY + player.reticleOffsetY;
@@ -1238,6 +1325,7 @@
     drawShipsAndBirds(cx, horizonY, lensRadius);
     drawBearingTicks(cx, horizonY, lensRadius);
     drawTargets(cx, horizonY, lensRadius);
+    drawShadowHazard(cx, horizonY, lensRadius);
     drawFresnelRings(cx, cy, lensRadius);
     drawReticle(cx, horizonY);
     drawMovementBar(cx, cy, lensRadius);

@@ -1,14 +1,11 @@
-# Fresnel Periscope — Phase 06
+# Fresnel Periscope — Phase 07
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 06 Scope
-- **Safe Light Corridors** (`[-64°, -36°]` and `[+30°, +56°]`) shielding the observer from patrolling sentry cones
-- **Environmental Obstacles** (coastal sea-stack pillars along the horizon)
-- **Beacon Receivers** (`-22°`, `+64°`): charge them to 100% using reflected prism beams (`+3` points each)
-- **Harbor Exit Gate** (`+118°`): unlocks once all receivers are charged; click or press `Space` while aiming at it to complete the sector (`+10` bonus)
-- **Patrolling Sentries**: sweeping red searchlight cones that accelerate watch timer drain if you are caught outside a safe corridor
-- Preserves all Phase 01–05 features (engine loop, lighthouse world, main menu, registration, settings, `localStorage`, wall limits, animations, rotatable prism stalks, drifting beacons)
+## Phase 07 Scope
+- **3-Second Delayed Shadow Hazard**: records the player's bearing and reticle path and replays it after `3.0s` as a crimson echo with a fading trail
+- **Fair Dodging**: 3s spawn grace period, `1.4s` hit cooldown, visual warning glow, and safe light corridors shield the player from shadow hits (`-3s` watch time penalty on contact outside corridors)
+- Preserves all Phase 01–06 features (engine loop, lighthouse world, main menu, registration, settings, `localStorage`, wall limits, animations, rotatable prism stalks, drifting beacons, safe corridors, receivers, obstacles, sentries, and Harbor Exit Gate)
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
