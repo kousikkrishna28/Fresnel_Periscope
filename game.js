@@ -49,6 +49,7 @@
   const btnStart = document.getElementById("btn-start");
   const btnLevel1 = document.getElementById("btn-level-1");
   const btnLevel2 = document.getElementById("btn-level-2");
+  const btnLevel3 = document.getElementById("btn-level-3");
   const btnOpenRegister = document.getElementById("btn-open-register");
   const btnOpenInstructions = document.getElementById("btn-open-instructions");
   const btnOpenSettings = document.getElementById("btn-open-settings");
@@ -273,7 +274,48 @@
       flapPhase: idx * 1.1,
     }));
 
-    if (state.level === 2) {
+    if (state.level === 3) {
+      // Level 03: Abandoned Harbor — docks, moving obstacles, multiple beam routes, 3 sentries
+      environment.fogBands = [
+        { angle: -86, widthDeg: 34, speed: 3.8, density: 0.72, yOffset: -0.01 },
+        { angle: 10, widthDeg: 38, speed: -3.1, density: 0.74, yOffset: 0.03 },
+        { angle: 92, widthDeg: 32, speed: 3.4, density: 0.68, yOffset: 0.01 },
+      ];
+
+      objects.prisms = [
+        { id: 1, angle: -108, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 2, angle: -64, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 3, angle: -14, aimDir: 1, targetAimDir: 1, glow: 0, receiving: false },
+        { id: 4, angle: 42, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+        { id: 5, angle: 94, aimDir: -1, targetAimDir: -1, glow: 0, receiving: false },
+      ];
+
+      objects.obstacles = [
+        { angle: -90, width: 20, height: 0.25, moveSpeed: 11, minAngle: -115, maxAngle: -72, dir: 1 },
+        { angle: -30, width: 18, height: 0.22, moveSpeed: 9, minAngle: -50, maxAngle: -18, dir: -1 },
+        { angle: 26, width: 19, height: 0.24, moveSpeed: 12, minAngle: 8, maxAngle: 46, dir: 1 },
+        { angle: 82, width: 18, height: 0.26, moveSpeed: 10, minAngle: 60, maxAngle: 104, dir: -1 },
+      ];
+
+      objects.corridors = [
+        { startAngle: -72, endAngle: -54 },
+        { startAngle: 34, endAngle: 52 },
+      ];
+
+      objects.receivers = [
+        { id: 1, angle: -42, charge: 0, activated: false },
+        { id: 2, angle: 16, charge: 0, activated: false },
+        { id: 3, angle: 74, charge: 0, activated: false },
+      ];
+
+      objects.sentries = [
+        { angle: -96, minAngle: -124, maxAngle: -58, dir: 1, speed: 22, coneDeg: 14, alert: false },
+        { angle: 0, minAngle: -28, maxAngle: 32, dir: 1, speed: 20, coneDeg: 13, alert: false },
+        { angle: 98, minAngle: 58, maxAngle: 126, dir: -1, speed: 23, coneDeg: 14, alert: false },
+      ];
+
+      objects.exitGate = { angle: 124, unlocked: false, pulse: 0 };
+    } else if (state.level === 2) {
       // Level 02: Dark Cliff Caves — multiple prisms, narrow pathways, stronger fog
       environment.fogBands = [
         { angle: -95, widthDeg: 36, speed: 3.6, density: 0.72, yOffset: -0.02 },
@@ -346,7 +388,7 @@
       objects.exitGate = { angle: 96, unlocked: false, pulse: 0 };
     }
     if (hudLevelBadge) {
-      hudLevelBadge.textContent = state.level === 2 ? "LEVEL 02" : "LEVEL 01";
+      hudLevelBadge.textContent = `LEVEL 0${state.level}`;
     }
   }
 
@@ -719,6 +761,20 @@
       setStatus(`Level 0${state.level} receivers powered — Safe Exit Gate UNLOCKED at +${exitDeg}°!`);
     }
     objects.exitGate.pulse += dt * 4;
+
+    // Move dynamic harbor obstacles (Level 03)
+    for (const obs of objects.obstacles) {
+      if (obs.moveSpeed) {
+        obs.angle += obs.dir * obs.moveSpeed * dt;
+        if (obs.angle <= obs.minAngle) {
+          obs.angle = obs.minAngle;
+          obs.dir = 1;
+        } else if (obs.angle >= obs.maxAngle) {
+          obs.angle = obs.maxAngle;
+          obs.dir = -1;
+        }
+      }
+    }
 
     // Patrolling sentries & safe light corridor check
     const signedPlayer = toSignedBearing(camera.bearing);
@@ -1381,6 +1437,9 @@
     let text;
     if (objects.exitGate.unlocked) {
       text = `OBJECTIVE: Aim at Safe Exit (+${exitDeg}°) & Press Space/Click`;
+    } else if (state.level === 3) {
+      const done = objects.receivers.filter((rec) => rec.activated).length;
+      text = `LEVEL 03: Abandoned Harbor — Power Receivers (${done}/${objects.receivers.length})`;
     } else if (state.level === 2) {
       const done = objects.receivers.filter((rec) => rec.activated).length;
       text = `LEVEL 02: Cliff Caves — Power Receivers (${done}/${objects.receivers.length})`;
@@ -1596,6 +1655,10 @@
   });
   btnLevel2.addEventListener("click", () => {
     state.level = 2;
+    resetGame(true);
+  });
+  btnLevel3.addEventListener("click", () => {
+    state.level = 3;
     resetGame(true);
   });
   btnOpenRegister.addEventListener("click", () => setMode("register"));
