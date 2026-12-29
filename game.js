@@ -21,12 +21,18 @@
 
   const hudBearing = document.getElementById("hud-bearing");
   const hudScore = document.getElementById("hud-score");
+  const hudObjective = document.getElementById("hud-objective");
   const hudTime = document.getElementById("hud-time");
   const hudLevelBadge = document.getElementById("hud-level-badge");
   const finalScoreEl = document.getElementById("final-score");
   const finalStarsEl = document.getElementById("final-stars");
   const finalBreakdownEl = document.getElementById("final-breakdown");
   const finalBestTextEl = document.getElementById("final-best-text");
+
+  const victoryStarsEl = document.getElementById("victory-stars");
+  const victoryScoreEl = document.getElementById("victory-score");
+  const victoryBreakdownEl = document.getElementById("victory-breakdown");
+  const victoryBestTextEl = document.getElementById("victory-best-text");
   const statusMessage = document.getElementById("status-message");
 
   const overlayMenu = document.getElementById("overlay-menu");
@@ -34,6 +40,7 @@
   const overlayInstructions = document.getElementById("overlay-instructions");
   const overlaySettings = document.getElementById("overlay-settings");
   const overlayPause = document.getElementById("overlay-pause");
+  const overlayVictory = document.getElementById("overlay-victory");
   const overlayGameOver = document.getElementById("overlay-gameover");
 
   const menuPlayerNameEl = document.getElementById("menu-player-name");
@@ -63,6 +70,9 @@
   const btnSettingsSave = document.getElementById("btn-settings-save");
   const btnSettingsBack = document.getElementById("btn-settings-back");
   const btnGameOverMenu = document.getElementById("btn-gameover-menu");
+  const btnNextLevel = document.getElementById("btn-next-level");
+  const btnVictoryRetry = document.getElementById("btn-victory-retry");
+  const btnVictoryMenu = document.getElementById("btn-victory-menu");
   const btnPause = document.getElementById("btn-pause");
   const btnResume = document.getElementById("btn-resume");
   const btnRestart = document.getElementById("btn-restart");
@@ -516,6 +526,14 @@
     hudBearing.textContent = formatBearing(camera.bearing);
     hudScore.textContent = String(state.score);
     hudTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    if (hudObjective) {
+      if (objects.exitGate && objects.exitGate.unlocked) {
+        hudObjective.textContent = "EXIT OPEN";
+      } else {
+        const done = objects.receivers.filter((r) => r.activated).length;
+        hudObjective.textContent = `${done}/${objects.receivers.length}`;
+      }
+    }
   }
 
   function setMode(nextMode) {
@@ -525,6 +543,7 @@
     overlayInstructions.classList.toggle("hidden", nextMode !== "instructions");
     overlaySettings.classList.toggle("hidden", nextMode !== "settings");
     overlayPause.classList.toggle("hidden", nextMode !== "paused");
+    if (overlayVictory) overlayVictory.classList.toggle("hidden", nextMode !== "victory");
     overlayGameOver.classList.toggle("hidden", nextMode !== "gameover");
     btnPause.disabled = nextMode !== "playing" && nextMode !== "paused";
     btnPause.textContent = nextMode === "paused" ? "Resume" : "Pause";
@@ -546,7 +565,7 @@
       setStatus("Watch active — pan, zoom (W/S), and lock Fresnel beacons.");
     } else if (nextMode === "paused") {
       setStatus("Watch paused.");
-    } else if (nextMode === "gameover") {
+    } else if (nextMode === "victory" || nextMode === "gameover") {
       const timeBonus = state.perf.levelCleared ? Math.max(0, Math.round(state.timeLeft)) : 0;
       const stealthBonus = state.perf.levelCleared && state.perf.hitsTaken === 0 ? 15 : 0;
       const totalScore = state.score + timeBonus + stealthBonus;
@@ -575,15 +594,24 @@
       }
       saveJSON(PLAYER_STORAGE_KEY, profile);
 
-      if (finalStarsEl) {
-        finalStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+      const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
+      const breakdownStr = `Time +${timeBonus} • Stealth +${stealthBonus} • Hits ${state.perf.hitsTaken}`;
+      const bestStr = `Best: ${profile.bestScore} • Total Stars: ${profile.totalStars}`;
+
+      if (nextMode === "victory" && victoryScoreEl) {
+        victoryStarsEl.textContent = starStr;
+        victoryScoreEl.textContent = String(totalScore);
+        victoryBreakdownEl.textContent = breakdownStr;
+        victoryBestTextEl.textContent = bestStr;
+        if (btnNextLevel) btnNextLevel.style.display = state.level < 5 ? "" : "none";
+        setStatus(`Victory! Level 0${state.level} cleared — ${totalScore} pts (${stars}★).`);
+      } else {
+        if (finalStarsEl) finalStarsEl.textContent = starStr;
+        finalScoreEl.textContent = String(totalScore);
+        if (finalBreakdownEl) finalBreakdownEl.textContent = breakdownStr;
+        finalBestTextEl.textContent = bestStr;
+        setStatus(`Watch complete — ${totalScore} pts (${stars}★).`);
       }
-      finalScoreEl.textContent = String(totalScore);
-      if (finalBreakdownEl) {
-        finalBreakdownEl.textContent = `Time +${timeBonus} • Stealth +${stealthBonus} • Hits ${state.perf.hitsTaken}`;
-      }
-      finalBestTextEl.textContent = `Best: ${profile.bestScore} • Total Stars: ${profile.totalStars}`;
-      setStatus(`Watch complete — ${totalScore} pts (${stars}★).`);
     }
   }
 
@@ -718,7 +746,7 @@
         state.score += 10;
         updateHUD();
         setStatus("Harbor Exit reached! Sector clear (+10 bonus).");
-        setMode("gameover");
+        setMode("victory");
         return;
       }
     }
@@ -1911,6 +1939,14 @@
   btnInstructionsBack.addEventListener("click", () => setMode("menu"));
   btnSettingsBack.addEventListener("click", () => setMode("menu"));
   btnGameOverMenu.addEventListener("click", () => resetGame(false));
+  if (btnNextLevel) {
+    btnNextLevel.addEventListener("click", () => {
+      if (state.level < 5) state.level += 1;
+      resetGame(true);
+    });
+  }
+  if (btnVictoryRetry) btnVictoryRetry.addEventListener("click", () => resetGame(true));
+  if (btnVictoryMenu) btnVictoryMenu.addEventListener("click", () => resetGame(false));
 
   registerForm.addEventListener("submit", (e) => {
     e.preventDefault();

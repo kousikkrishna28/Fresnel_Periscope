@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fresnel Periscope — Phase 15</title>
+  <title>Fresnel Periscope — Phase 16</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -22,6 +22,10 @@
         <div class="metric">
           <span class="metric-label">Beacons</span>
           <span class="metric-value" id="hud-score">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Objective</span>
+          <span class="metric-value" id="hud-objective">0/1</span>
         </div>
         <div class="metric">
           <span class="metric-label">Time</span>
@@ -160,6 +164,24 @@
           </div>
         </section>
 
+        <section class="overlay hidden" id="overlay-victory" aria-live="polite">
+          <div class="overlay-card compact">
+            <p class="overlay-kicker" style="color:#52e5cf;">Sector Cleared</p>
+            <h2>Victory!</h2>
+            <p class="overlay-desc">
+              <strong id="victory-stars" style="color:#ffbe55;font-size:1.35rem;letter-spacing:4px;">★★★</strong><br />
+              Total Score: <strong id="victory-score">0</strong><br />
+              <span id="victory-breakdown"></span><br />
+              <span id="victory-best-text">Best: 0</span>
+            </p>
+            <div class="overlay-buttons">
+              <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
+              <button id="btn-victory-retry" class="btn btn-ghost" type="button">Replay</button>
+              <button id="btn-victory-menu" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
         <section class="overlay hidden" id="overlay-gameover" aria-live="polite">
           <div class="overlay-card compact">
             <p class="overlay-kicker">Watch Complete</p>
@@ -180,7 +202,7 @@
     </main>
 
     <footer class="status-bar">
-      <span id="status-message">Ready — select Levels 01–05 or Continue Game (Phase 15).</span>
+      <span id="status-message">Ready — select Levels 01–05 or Continue Game (Phase 16).</span>
       <span class="status-hint">Responsive 2D Optics Canvas</span>
     </footer>
   </div>

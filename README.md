@@ -1,12 +1,11 @@
-# Fresnel Periscope — Phase 15 (Save & Continue)
+# Fresnel Periscope — Phase 16 (HUD & Screens)
 
 A responsive 2D HTML5 Canvas game built with vanilla **HTML**, **CSS**, and **JavaScript**.
 
-## Phase 15: Reliable LocalStorage Persistence
-- Saves **player registration** (`name`, `rank`), **unlocked levels** (`unlockedLevel`), **per-level best scores** (`levelBest`), **overall best score**, **total stars**, and **last played level** (`lastLevel`)
-- **Continue Game** button on the Main Menu jumps directly back to the player's latest unlocked level
-- Locked levels display a lock state (`🔒`) until the previous level is cleared
-- Preserves **Restart** across HUD Reset, Pause Restart, and New Watch, plus all 5 levels and Phase 01–14 features
+## Phase 16: Complete HUD & End-State Screens
+- **Top HUD**: Bearing, Score, **Objective** (`x/y` receivers or `EXIT OPEN`), Timer, Level badge, Pause/Resume, and Reset
+- **Dedicated Screens**: Main Menu, Register, Instructions, Settings, Pause/Resume, **Victory** (with stars, breakdown, **Next Level**, Replay, Menu), and **Game Over**
+- Preserves all 5 levels (`Coastal Shore`, `Dark Cliff Caves`, `Abandoned Harbor`, `Stormy Coastal Fortress`, `Grand Final Lighthouse`) and `localStorage` persistence (`unlockedLevel`, `lastLevel`, `levelBest`, `totalStars`)
 
 ## Controls
 - `A` / `D` or `←` / `→` — Pan periscope left/right (with bulkhead limits)
